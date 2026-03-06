@@ -17,17 +17,19 @@ function App() {
         {/* PUBLIC ROUTES */}
         {/* 1. The Emergency Page is now the absolute first screen! */}
         <Route path="/" element={<Emergency />} />
-        
+
         {/* 2. Login is moved to its own page */}
         <Route path="/login" element={<Login />} />
-        
+
+        {/* HOME: Standalone (has its own built-in Navbar + Footer) */}
+        <Route path="/home" element={<Home />} />
+
         {/* PROTECTED ROUTES: Wrapped inside the MainLayout frame */}
         <Route element={<MainLayout />}>
-          <Route path="/home" element={<Home />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/scan" element={<Scanner />} />
           <Route path="/profile" element={<Profile />} />
-<Route path="/hospitals" element={<Hospitals />} />          {/* We also keep Emergency available inside the dashboard just in case */}
+          <Route path="/hospitals" element={<Hospitals />} />          {/* We also keep Emergency available inside the dashboard just in case */}
           <Route path="/emergency" element={<Emergency />} />
           <Route path="/chat" element={<ChatAgent />} />
           <Route path="/reminders" element={<Reminders />} />

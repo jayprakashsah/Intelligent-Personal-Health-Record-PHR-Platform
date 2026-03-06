@@ -78,7 +78,7 @@ function Dashboard() {
 
   const handleLogout = () => {
     localStorage.clear();
-    navigate('/');
+    navigate('/'); 
   };
 
   const filteredReports = reports.filter(report => {
