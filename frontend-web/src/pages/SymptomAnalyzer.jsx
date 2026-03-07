@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { Mic, Image as ImageIcon, Loader2, Volume2, ShieldCheck, Activity, AlertCircle, Square, Pill, FileText, CheckCircle2, Send, HeartPulse } from 'lucide-react';
+import { Mic, Image as ImageIcon, Loader2, Volume2, ShieldCheck, Activity, AlertCircle, Square, Pill, FileText, CheckCircle2, Send, HeartPulse, MapPin, Building2, ExternalLink } from 'lucide-react';
 import HumanBodyMap from '../components/HumanBodyMap';
 import '../App.css';
 
@@ -12,6 +12,7 @@ function SymptomAnalyzer() {
     const [animationClass, setAnimationClass] = useState('');
     const [textInput, setTextInput] = useState('');
     const [patientContext, setPatientContext] = useState("No medical history loaded yet.");
+    const [location, setLocation] = useState(null);
     const userId = localStorage.getItem('userId');
 
     const mediaRecorderRef = useRef(null);
@@ -57,6 +58,22 @@ function SymptomAnalyzer() {
 
         if (userId) fetchPatientData();
 
+        // Capture Geolocation for Hospital Recommendation
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    setLocation({
+                        lat: position.coords.latitude,
+                        lon: position.coords.longitude
+                    });
+                    console.log("📍 Location captured for precise hospital matching:", position.coords.latitude, position.coords.longitude);
+                },
+                (error) => {
+                    console.warn("Geolocation denied or error:", error.message);
+                }
+            );
+        }
+
     }, [userId]);
 
     const startRecording = async () => {
@@ -101,6 +118,10 @@ function SymptomAnalyzer() {
         const formData = new FormData();
         formData.append('audio', audioBlob, 'symptoms.webm');
         formData.append('patient_context', patientContext);
+        if (location) {
+            formData.append('lat', location.lat);
+            formData.append('lon', location.lon);
+        }
 
         try {
             const response = await fetch('http://localhost:8000/analyze-symptoms-audio', {
@@ -141,7 +162,11 @@ function SymptomAnalyzer() {
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ text: textInput, patient_context: patientContext }),
+                body: JSON.stringify({
+                    text: textInput,
+                    patient_context: patientContext,
+                    ...(location && { lat: location.lat, lon: location.lon })
+                }),
             });
 
             const data = await response.json();
@@ -307,6 +332,32 @@ function SymptomAnalyzer() {
                                 </ul>
                             </div>
 
+                            {/* HOSPITAL RECOMMENDATIONS */}
+                            {analysisResult.hospitals && analysisResult.hospitals.length > 0 && (
+                                <div style={styles.tagSection}>
+                                    <h4 style={styles.tagHeader}>
+                                        <MapPin size={16} color="#e74c3c" /> Recommended Nearby Hospitals:
+                                        <span style={{ color: '#3498db', marginLeft: '8px' }}>{analysisResult.recommendedSpecialist}</span>
+                                    </h4>
+                                    <div style={styles.hospitalGrid}>
+                                        {analysisResult.hospitals.map((hospital, i) => (
+                                            <div key={i} style={styles.hospitalCard} className="hospital-zoom">
+                                                <div style={styles.hospitalInfo}>
+                                                    <h5 style={styles.hospitalName}><Building2 size={14} color="#3498db" /> {hospital.name}</h5>
+                                                    <p style={styles.hospitalAddress}>{hospital.address}</p>
+                                                    <span style={hospital.isOpen !== false ? styles.openBadge : styles.closedBadge}>
+                                                        {hospital.isOpen !== false ? 'Currently Open' : 'May be Closed'}
+                                                    </span>
+                                                </div>
+                                                <a href={hospital.googleMapsUrl} target="_blank" rel="noopener noreferrer" style={styles.navigateBtn} className="pulse-on-hover">
+                                                    <ExternalLink size={16} /> Navigate
+                                                </a>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
                             {audioUrl && (
                                 <div style={styles.audioPlayer}>
                                     <p style={{ fontSize: '12px', color: '#fff', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -362,6 +413,14 @@ function SymptomAnalyzer() {
         @keyframes waveAnim {
           0%, 100% { transform: scaleY(0.5); }
           50% { transform: scaleY(1.5); }
+        }
+        .hospital-zoom {
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .hospital-zoom:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 4px 15px rgba(52, 152, 219, 0.2);
+          border-color: rgba(52, 152, 219, 0.5) !important;
         }
       `}</style>
         </div>
@@ -672,6 +731,77 @@ const styles = {
         backgroundColor: 'rgba(0,0,0,0.3)',
         borderRadius: '12px',
         border: '1px solid rgba(255,255,255,0.05)',
+    },
+    hospitalGrid: {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: '12px',
+        marginTop: '15px'
+    },
+    hospitalCard: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        background: 'rgba(255,255,255,0.03)',
+        border: '1px solid rgba(255,255,255,0.1)',
+        padding: '15px',
+        borderRadius: '12px',
+        flexWrap: 'wrap',
+        gap: '15px'
+    },
+    hospitalInfo: {
+        flex: 1,
+        minWidth: '200px'
+    },
+    hospitalName: {
+        fontSize: '15px',
+        fontWeight: '600',
+        color: '#fff',
+        margin: '0 0 5px 0',
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: '6px',
+        lineHeight: '1.3'
+    },
+    hospitalAddress: {
+        fontSize: '13px',
+        color: 'rgba(255,255,255,0.6)',
+        margin: '0 0 10px 0',
+        paddingLeft: '20px',
+        lineHeight: '1.4'
+    },
+    openBadge: {
+        fontSize: '11px',
+        color: '#2ecc71',
+        background: 'rgba(46, 204, 113, 0.1)',
+        padding: '3px 8px',
+        borderRadius: '10px',
+        border: '1px solid rgba(46, 204, 113, 0.2)',
+        marginLeft: '20px',
+        fontWeight: 'bold'
+    },
+    closedBadge: {
+        fontSize: '11px',
+        color: '#e74c3c',
+        background: 'rgba(231, 76, 60, 0.1)',
+        padding: '3px 8px',
+        borderRadius: '10px',
+        border: '1px solid rgba(231, 76, 60, 0.2)',
+        marginLeft: '20px',
+        fontWeight: 'bold'
+    },
+    navigateBtn: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        background: 'linear-gradient(135deg, #3498db, #2980b9)',
+        color: '#fff',
+        padding: '12px 20px',
+        borderRadius: '10px',
+        textDecoration: 'none',
+        fontSize: '14px',
+        fontWeight: '600',
+        border: 'none',
     }
 };
 

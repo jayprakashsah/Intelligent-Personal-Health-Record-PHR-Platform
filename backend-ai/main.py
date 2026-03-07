@@ -14,6 +14,7 @@ from google.genai import types
 from gtts import gTTS
 from dotenv import load_dotenv
 from PIL import Image
+from transformers import pipeline
 
 # 1. LOAD ENVIRONMENT VARIABLES EXPLICITLY
 load_dotenv()
@@ -313,7 +314,9 @@ async def generate_lifestyle(request: LifestyleRequest):
 @app.post("/analyze-symptoms-audio")
 async def analyze_symptoms_audio(
     audio: UploadFile = File(...),
-    patient_context: str = Form(default="No history provided.")
+    patient_context: str = Form(default="No history provided."),
+    lat: Optional[float] = Form(default=None),
+    lon: Optional[float] = Form(default=None)
 ):
     import uuid
     try:
@@ -322,9 +325,13 @@ async def analyze_symptoms_audio(
         print(f"🔒 Patient Context: {patient_context[:100]}...")
         audio_bytes = await audio.read()
         
+        location_context = ""
+        if lat and lon:
+            location_context = f"\nTHE PATIENT IS CURRENTLY AT LATITUDE: {lat}, LONGITUDE: {lon}.\n"
+
         prompt = f"""
         You are an elite Medical Consultant AI. You have received an audio file where a patient is describing their symptoms.
-        
+        {location_context}
         HERE IS THE PATIENT'S ACTUAL MEDICAL RECORD (YOUR SOURCE OF TRUTH):
         {patient_context}
 
@@ -338,8 +345,9 @@ async def analyze_symptoms_audio(
            - Safety precautions.
         4. Identify affected body parts from this list: ["head", "neck", "chest", "stomach", "pelvis", "arm_left", "arm_right", "leg_left", "leg_right", "back"]. Return an array of these precise strings. Return empty array if not applicable.
         5. Draft a 'voiceResponse' that speaks directly back to the patient IN THE EXACT SAME LANGUAGE they used. It should cross-reference their history context if relevant.
+        6. If latitude and longitude are provided, determine the exact medical specialist or facility needed. Use Google Search to find exactly 3 real, currently open hospitals/clinics near this location that match this exact need.
         
-        Return STRICTLY as a JSON object:
+        Return ONLY a JSON object perfectly formatted inside a ```json block with this exact structure:
         {{
             "transcription": "The spoken words",
             "detectedLanguage": "The language code (e.g., 'en', 'es', 'hi', 'te', 'ta', 'fr')",
@@ -348,7 +356,16 @@ async def analyze_symptoms_audio(
             "suggestedTablets": ["String", "String"],
             "safetyPrecautions": ["String", "String"],
             "affected_body_parts": ["string from the allowed list"],
-            "voiceResponse": "The text to speak back to the user in their native language."
+            "voiceResponse": "The text to speak back to the user in their native language.",
+            "recommendedSpecialist": "string (or null if no location)",
+            "hospitals": [
+                {{
+                    "name": "string",
+                    "address": "string",
+                    "isOpen": true,
+                    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=..."
+                }}
+            ]
         }}
         """
         
@@ -357,13 +374,29 @@ async def analyze_symptoms_audio(
             mime_type=mime_type
         )
         
+        config_kwargs = {}
+        if lat and lon:
+            config_kwargs["tools"] = [{"google_search": {}}]
+        else:
+            config_kwargs["response_mime_type"] = "application/json"
+
         response = client.models.generate_content(
             model='gemini-2.5-flash',
             contents=[prompt, audio_part],
-            config=types.GenerateContentConfig(response_mime_type="application/json")
+            config=types.GenerateContentConfig(**config_kwargs)
         )
         
-        extracted_data = json.loads(response.text)
+        raw_text = response.text
+        if raw_text.startswith("```json"):
+            raw_text = raw_text.replace("```json\n", "", 1)
+            if raw_text.endswith("```"):
+                raw_text = raw_text[:-3]
+        elif raw_text.startswith("```"):
+            raw_text = raw_text.replace("```\n", "", 1)
+            if raw_text.endswith("```"):
+                raw_text = raw_text[:-3]
+        
+        extracted_data = json.loads(raw_text.strip())
         print(f"✅ Voice Analysis complete. Detected Lang: {extracted_data.get('detectedLanguage')}")
 
         # Generate Audio Response
@@ -396,6 +429,8 @@ async def analyze_symptoms_audio(
 class SymptomTextRequest(BaseModel):
     text: str
     patient_context: str = "No history provided."
+    lat: Optional[float] = None
+    lon: Optional[float] = None
 
 @app.post("/analyze-symptoms-text")
 async def analyze_symptoms_text(request: SymptomTextRequest):
@@ -406,9 +441,13 @@ async def analyze_symptoms_text(request: SymptomTextRequest):
         print(f"\n📝 Symptom Analysis Text Received: {user_text}")
         print(f"🔒 Patient Context: {context[:100]}...")
         
+        location_context = ""
+        if request.lat and request.lon:
+            location_context = f"\nTHE PATIENT IS CURRENTLY AT LATITUDE: {request.lat}, LONGITUDE: {request.lon}.\n"
+
         prompt = f"""
         You are an elite Medical Consultant AI. You have received a text where a patient is describing their symptoms.
-        
+        {location_context}
         Patient Text: "{user_text}"
         
         HERE IS THE PATIENT'S ACTUAL MEDICAL RECORD (YOUR SOURCE OF TRUTH):
@@ -423,8 +462,9 @@ async def analyze_symptoms_text(request: SymptomTextRequest):
            - Safety precautions.
         3. Identify affected body parts from this list: ["head", "neck", "chest", "stomach", "pelvis", "arm_left", "arm_right", "leg_left", "leg_right", "back"]. Return an array of these precise strings. Return empty array if not applicable.
         4. Draft a 'voiceResponse' that speaks directly back to the patient IN THE EXACT SAME LANGUAGE they used. It should cross-reference their history context if relevant.
+        5. If latitude and longitude are provided, determine the exact medical specialist or facility needed. Use Google Search to find exactly 3 real, currently open hospitals/clinics near this location that match this exact need.
         
-        Return STRICTLY as a JSON object:
+        Return ONLY a JSON object perfectly formatted inside a ```json block with this exact structure:
         {{
             "transcription": "The original text provided",
             "detectedLanguage": "The language code (e.g., 'en', 'es', 'hi', 'te', 'ta', 'fr')",
@@ -433,17 +473,42 @@ async def analyze_symptoms_text(request: SymptomTextRequest):
             "suggestedTablets": ["String", "String"],
             "safetyPrecautions": ["String", "String"],
             "affected_body_parts": ["string from the allowed list"],
-            "voiceResponse": "The text to speak back to the user in their native language."
+            "voiceResponse": "The text to speak back to the user in their native language.",
+            "recommendedSpecialist": "string (or null if no location)",
+            "hospitals": [
+                {{
+                    "name": "string",
+                    "address": "string",
+                    "isOpen": true,
+                    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=..."
+                }}
+            ]
         }}
         """
         
+        config_kwargs = {}
+        if request.lat and request.lon:
+            config_kwargs["tools"] = [{"google_search": {}}]
+        else:
+            config_kwargs["response_mime_type"] = "application/json"
+
         response = client.models.generate_content(
             model='gemini-2.5-flash',
             contents=[prompt],
-            config=types.GenerateContentConfig(response_mime_type="application/json")
+            config=types.GenerateContentConfig(**config_kwargs)
         )
         
-        extracted_data = json.loads(response.text)
+        raw_text = response.text
+        if raw_text.startswith("```json"):
+            raw_text = raw_text.replace("```json\n", "", 1)
+            if raw_text.endswith("```"):
+                raw_text = raw_text[:-3]
+        elif raw_text.startswith("```"):
+            raw_text = raw_text.replace("```\n", "", 1)
+            if raw_text.endswith("```"):
+                raw_text = raw_text[:-3]
+
+        extracted_data = json.loads(raw_text.strip())
         print(f"✅ Text Analysis complete. Detected Lang: {extracted_data.get('detectedLanguage')}")
 
         # Generate Audio Response
@@ -469,6 +534,42 @@ async def analyze_symptoms_text(request: SymptomTextRequest):
         
     except Exception as e:
         print("\n❌ TEXT SYMPTOM ANALYZER ERROR:")
+        traceback.print_exc()
+        return JSONResponse(content={"status": "error", "message": str(e)}, status_code=500)
+
+# --- 6. DERMATOLOGY IMAGE ANALYZER (HuggingFace) ---
+# Initialize the image classification pipeline globally so it caches weights
+print("⏳ Initializing Dermatology AI Model (This may take a minute on first run)...")
+skin_classifier = pipeline("image-classification", model="Anwarkh1/Skin_Cancer-Image_Classification")
+print("✅ Dermatology AI Model Loaded Successfully!")
+
+@app.post("/analyze-skin")
+async def analyze_skin(image: UploadFile = File(...)):
+    try:
+        print(f"\n🔬 Dermatology Analysis Started for: {image.filename}")
+        image_data = await image.read()
+        img = Image.open(io.BytesIO(image_data))
+        
+        # Ensure image is in RGB
+        if img.mode != 'RGB':
+            img = img.convert('RGB')
+            
+        # Run inference via HuggingFace
+        predictions = skin_classifier(img)
+        
+        # Format the predictions for the frontend
+        formatted_results = []
+        for pred in predictions:
+            formatted_results.append({
+                "label": pred['label'],
+                "confidence": round(pred['score'] * 100, 2)
+            })
+            
+        print("✅ Dermatology Analysis Complete:", formatted_results)
+        return JSONResponse(content={"status": "success", "predictions": formatted_results})
+        
+    except Exception as e:
+        print("\n❌ DERMATOLOGY ANALYZER ERROR:")
         traceback.print_exc()
         return JSONResponse(content={"status": "error", "message": str(e)}, status_code=500)
 

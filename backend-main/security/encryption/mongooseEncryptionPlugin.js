@@ -29,25 +29,23 @@ function mongooseEncryptionPlugin(schema, options) {
     // --- PRE HOOKS (Encryption before saving) ---
 
     // Intercept document.save()
-    schema.pre('save', function (next) {
+    schema.pre('save', function () {
         encryptDoc(this);
-        next();
     });
 
     // Intercept Model.insertMany()
     schema.pre('insertMany', function (next, docs) {
-        if (Array.isArray(docs)) {
-            docs.forEach(doc => encryptDoc(doc));
-        }
-        next();
+        const documents = Array.isArray(docs) ? docs : (Array.isArray(next) ? next : []);
+        documents.forEach(doc => encryptDoc(doc));
+        if (typeof next === 'function') next();
     });
 
     // Intercept updates (findOneAndUpdate, updateOne, updateMany)
     const updateHooks = ['findOneAndUpdate', 'updateOne', 'updateMany'];
     updateHooks.forEach(hook => {
-        schema.pre(hook, function (next) {
+        schema.pre(hook, function () {
             const update = this.getUpdate();
-            if (!update) return next();
+            if (!update) return;
 
             // Handle standard $set operations
             if (update.$set) {
@@ -66,29 +64,26 @@ function mongooseEncryptionPlugin(schema, options) {
             });
 
             this.setUpdate(update);
-            next();
         });
     });
 
-    // --- POST HOOKS (Decryption after retrieving) ---
+    // --- POST HOOKS (Decryption after retrieving or saving) ---
 
-    // Single document getters
-    const singleReadHooks = ['findOne', 'findById', 'findOneAndUpdate'];
+    // Single document getters & savers
+    const singleReadHooks = ['findOne', 'findById', 'findOneAndUpdate', 'save'];
     singleReadHooks.forEach(hook => {
-        schema.post(hook, function (doc, next) {
+        schema.post(hook, function (doc) {
             decryptDoc(doc);
-            next();
         });
     });
 
-    // Multiple document getters
-    const multiReadHooks = ['find'];
+    // Multiple document getters & savers
+    const multiReadHooks = ['find', 'insertMany'];
     multiReadHooks.forEach(hook => {
-        schema.post(hook, function (docs, next) {
+        schema.post(hook, function (docs) {
             if (Array.isArray(docs)) {
                 docs.forEach(doc => decryptDoc(doc));
             }
-            next();
         });
     });
 

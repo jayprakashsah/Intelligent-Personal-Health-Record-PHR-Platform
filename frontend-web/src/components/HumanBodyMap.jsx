@@ -94,7 +94,9 @@ const styles = {
         height: '30px',
         backgroundColor: 'rgba(231, 76, 60, 0.3)',
         borderRadius: '50%',
-        border: '1px solid rgba(231, 76, 60, 0.8)',
+        borderWidth: '1px',
+        borderStyle: 'solid',
+        borderColor: 'rgba(231, 76, 60, 0.8)',
         transform: 'translate(-50%, -50%)',
         display: 'flex',
         alignItems: 'center',
@@ -113,7 +115,9 @@ const styles = {
         background: 'rgba(0,0,0,0.4)',
         padding: '10px 15px',
         borderRadius: '12px',
-        border: '1px solid rgba(231, 76, 60, 0.3)',
+        borderWidth: '1px',
+        borderStyle: 'solid',
+        borderColor: 'rgba(231, 76, 60, 0.3)',
         textAlign: 'center',
         width: '100%'
     },
@@ -131,7 +135,9 @@ const styles = {
         borderRadius: '20px',
         fontSize: '12px',
         fontWeight: 'bold',
-        border: '1px solid rgba(231, 76, 60, 0.5)'
+        borderWidth: '1px',
+        borderStyle: 'solid',
+        borderColor: 'rgba(231, 76, 60, 0.5)'
     }
 };
 
