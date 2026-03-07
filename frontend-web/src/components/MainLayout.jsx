@@ -4,7 +4,7 @@ import {
   Activity, Home, FileText, AlertCircle, Building, User,
   Settings, LogOut, Bell, Shield, Menu, X, ChevronDown,
   Heart, Sparkles, Zap, Moon, Sun, Fingerprint, HelpCircle,
-  Maximize2, Minimize2, Wifi, Battery, Cpu, ShieldCheck
+  Maximize2, Minimize2, Wifi, Battery, Cpu, ShieldCheck, Watch
 } from 'lucide-react';
 import '../App.css';
 
@@ -84,7 +84,8 @@ function MainLayout() {
       '/emergency': { color: '#e74c3c', bg: 'rgba(231,76,60,0.1)' },
       '/hospitals': { color: '#9b59b6', bg: 'rgba(155,89,182,0.1)' },
       '/reminders': { color: '#f39c12', bg: 'rgba(243,156,18,0.1)' },
-      '/lifestyle': { color: '#e84342', bg: 'rgba(232,67,66,0.1)' } // Lifestyle/Plan tab with red color
+      '/lifestyle': { color: '#e84342', bg: 'rgba(232,67,66,0.1)' },
+      '/device-health': { color: '#00d2d3', bg: 'rgba(0,210,211,0.1)' } // Added styling for devices tab
     };
 
     const activeColor = colors[path]?.color || '#3498db';
@@ -194,6 +195,13 @@ function MainLayout() {
                 <Heart size={18} />
                 <span>Plan</span>
               </Link>
+              
+              {/* Added Devices Link Here */}
+              <Link to="/device-health" style={getTabStyle('/device-health')} className="nav-link-3d">
+                <Watch size={18} />
+                <span>Devices</span>
+              </Link>
+
               <Link to="/emergency" style={getTabStyle('/emergency')} className="nav-link-3d">
                 <AlertCircle size={18} />
                 <span>Emergency</span>
@@ -436,6 +444,12 @@ function MainLayout() {
             <Link to="/lifestyle" style={getTabStyle('/lifestyle')} onClick={() => setMobileMenuOpen(false)}>
               <Heart size={18} /> Plan
             </Link>
+            
+            {/* Added Devices Link Here for Mobile */}
+            <Link to="/device-health" style={getTabStyle('/device-health')} onClick={() => setMobileMenuOpen(false)}>
+              <Watch size={18} /> Devices
+            </Link>
+
             <Link to="/emergency" style={getTabStyle('/emergency')} onClick={() => setMobileMenuOpen(false)}>
               <AlertCircle size={18} /> Emergency
             </Link>
