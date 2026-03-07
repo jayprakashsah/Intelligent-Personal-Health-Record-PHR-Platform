@@ -20,6 +20,7 @@ function Emergency() {
   const [nearbyHospitals, setNearbyHospitals] = useState([]);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
+<<<<<<< HEAD
   // New SOS Overlay States
   const [showSOSOverlay, setShowSOSOverlay] = useState(false);
   const [sosStep, setSosStep] = useState(0); // 1 = Locating/Recording, 2 = Alert Sent
@@ -31,6 +32,8 @@ function Emergency() {
   const videoRef = useRef(null);
   const mediaRecorderRef = useRef(null);
 
+=======
+>>>>>>> jas
   const userId = localStorage.getItem('userId');
 
   // Handle window resize
@@ -140,6 +143,7 @@ function Emergency() {
           mediaRecorderRef.current.stop();
         } else {
           dispatchEmergency();
+
         }
       }
     }, 1000);

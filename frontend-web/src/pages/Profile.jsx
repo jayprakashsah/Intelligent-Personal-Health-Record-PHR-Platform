@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { 
+import {
   User, Phone, Droplet, AlertTriangle, MapPin, Save, Edit2,
   Heart, Shield, Mail, Calendar, Clock, Fingerprint,
   BadgeCheck, Sparkles, Activity, Stethoscope, Pill,
@@ -11,12 +11,12 @@ import '../App.css';
 
 function Profile() {
   const [profileData, setProfileData] = useState({
-    name: '', 
-    email: '', 
-    phone: '', 
-    bloodGroup: '', 
-    emergencyContact: '', 
-    allergies: '', 
+    name: '',
+    email: '',
+    phone: '',
+    bloodGroup: '',
+    emergencyContact: '',
+    allergies: '',
     address: '',
     dateOfBirth: '',
     medicalConditions: '',
@@ -25,7 +25,7 @@ function Profile() {
     primaryPhysician: '',
     lastCheckup: ''
   });
-  
+
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -34,7 +34,7 @@ function Profile() {
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [completionPercentage, setCompletionPercentage] = useState(0);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
-  
+
   const userId = localStorage.getItem('userId');
 
   // Handle window resize
@@ -42,7 +42,7 @@ function Profile() {
     const handleResize = () => {
       setWindowWidth(window.innerWidth);
     };
-    
+
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -61,7 +61,7 @@ function Profile() {
       try {
         const response = await axios.get(`http://localhost:5001/api/auth/profile/${userId}`);
         setProfileData(response.data);
-        
+
         // Load avatar if exists
         const savedAvatar = localStorage.getItem(`avatar_${userId}`);
         if (savedAvatar) {
@@ -97,11 +97,11 @@ function Profile() {
     setSaving(true);
     try {
       await axios.put(`http://localhost:5001/api/auth/profile/${userId}`, profileData);
-      
+
       // Show success notification
       alert("✨ Profile updated successfully!");
       setIsEditing(false);
-      
+
       // Update local storage
       if (profileData.name) {
         localStorage.setItem('userName', profileData.name);
@@ -180,7 +180,7 @@ function Profile() {
             flexDirection: windowWidth <= 768 ? 'column' : 'row',
             alignItems: windowWidth <= 768 ? 'center' : 'flex-end',
             textAlign: windowWidth <= 768 ? 'center' : 'left',
-            marginTop: windowWidth <= 480 ? '-30px' : '-50px',
+            marginTop: windowWidth <= 480 ? '-40px' : '-60px',
           }}>
             <div style={{
               ...styles.avatarContainer,
@@ -197,9 +197,9 @@ function Profile() {
               {isEditing && (
                 <label style={styles.avatarUpload}>
                   <Camera size={windowWidth <= 480 ? 14 : 20} color="#ffffff" />
-                  <input 
-                    type="file" 
-                    accept="image/*" 
+                  <input
+                    type="file"
+                    accept="image/*"
                     onChange={handleAvatarChange}
                     style={{ display: 'none' }}
                   />
@@ -218,7 +218,7 @@ function Profile() {
                 fontSize: windowWidth <= 480 ? '20px' : '32px',
               }}>{profileData.name || 'Your Name'}</h1>
               <p style={styles.userEmail}>{profileData.email}</p>
-              
+
               {/* Completion Badge */}
               <div style={styles.completionBadge}>
                 <Target size={14} color="#2ecc71" />
@@ -238,7 +238,7 @@ function Profile() {
           }}>
             {isEditing ? (
               <>
-                <button 
+                <button
                   onClick={handleSave}
                   style={{
                     ...styles.saveButton,
@@ -260,7 +260,7 @@ function Profile() {
                     </>
                   )}
                 </button>
-                <button 
+                <button
                   onClick={handleCancel}
                   style={{
                     ...styles.cancelButton,
@@ -273,7 +273,7 @@ function Profile() {
                 </button>
               </>
             ) : (
-              <button 
+              <button
                 onClick={() => setIsEditing(true)}
                 style={{
                   ...styles.editButton,
@@ -350,7 +350,7 @@ function Profile() {
                 <User size={18} color="#3498db" />
                 Personal Information
               </h3>
-              
+
               <div style={{
                 ...styles.formGrid,
                 gridTemplateColumns: windowWidth <= 480 ? '1fr' : 'repeat(2, 1fr)',
@@ -362,11 +362,11 @@ function Profile() {
                     <User size={14} color="#7f8c8d" />
                     Full Name
                   </label>
-                  <input 
-                    type="text" 
-                    name="name" 
-                    value={profileData.name} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="name"
+                    value={profileData.name}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="John Doe"
@@ -379,11 +379,11 @@ function Profile() {
                     <Mail size={14} color="#7f8c8d" />
                     Email Address
                   </label>
-                  <input 
-                    type="email" 
-                    name="email" 
-                    value={profileData.email} 
-                    onChange={handleChange} 
+                  <input
+                    type="email"
+                    name="email"
+                    value={profileData.email}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="john@example.com"
@@ -396,11 +396,11 @@ function Profile() {
                     <Phone size={14} color="#7f8c8d" />
                     Phone Number
                   </label>
-                  <input 
-                    type="tel" 
-                    name="phone" 
-                    value={profileData.phone} 
-                    onChange={handleChange} 
+                  <input
+                    type="tel"
+                    name="phone"
+                    value={profileData.phone}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="+1 234 567 890"
@@ -413,11 +413,11 @@ function Profile() {
                     <Calendar size={14} color="#7f8c8d" />
                     Date of Birth
                   </label>
-                  <input 
-                    type="date" 
-                    name="dateOfBirth" 
-                    value={profileData.dateOfBirth} 
-                    onChange={handleChange} 
+                  <input
+                    type="date"
+                    name="dateOfBirth"
+                    value={profileData.dateOfBirth}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                   />
@@ -429,11 +429,11 @@ function Profile() {
                     <MapPin size={14} color="#7f8c8d" />
                     Home Address
                   </label>
-                  <input 
-                    type="text" 
-                    name="address" 
-                    value={profileData.address} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="address"
+                    value={profileData.address}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="123 Main St, City, State"
@@ -450,7 +450,7 @@ function Profile() {
                 <Heart size={18} color="#2ecc71" />
                 Medical Information
               </h3>
-              
+
               <div style={{
                 ...styles.formGrid,
                 gridTemplateColumns: windowWidth <= 480 ? '1fr' : 'repeat(2, 1fr)',
@@ -462,10 +462,10 @@ function Profile() {
                     <Droplet size={14} color="#e74c3c" />
                     Blood Group
                   </label>
-                  <select 
-                    name="bloodGroup" 
-                    value={profileData.bloodGroup} 
-                    onChange={handleChange} 
+                  <select
+                    name="bloodGroup"
+                    value={profileData.bloodGroup}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.select}
                   >
@@ -487,11 +487,11 @@ function Profile() {
                     <AlertTriangle size={14} color="#9b59b6" />
                     Allergies
                   </label>
-                  <input 
-                    type="text" 
-                    name="allergies" 
-                    value={profileData.allergies} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="allergies"
+                    value={profileData.allergies}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="e.g., Peanuts, Penicillin"
@@ -504,11 +504,11 @@ function Profile() {
                     <Activity size={14} color="#3498db" />
                     Medical Conditions
                   </label>
-                  <input 
-                    type="text" 
-                    name="medicalConditions" 
-                    value={profileData.medicalConditions} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="medicalConditions"
+                    value={profileData.medicalConditions}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="e.g., Hypertension, Diabetes"
@@ -521,11 +521,11 @@ function Profile() {
                     <Stethoscope size={14} color="#2ecc71" />
                     Primary Physician
                   </label>
-                  <input 
-                    type="text" 
-                    name="primaryPhysician" 
-                    value={profileData.primaryPhysician} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="primaryPhysician"
+                    value={profileData.primaryPhysician}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="Dr. Smith"
@@ -538,11 +538,11 @@ function Profile() {
                     <Clock size={14} color="#f39c12" />
                     Last Checkup
                   </label>
-                  <input 
-                    type="date" 
-                    name="lastCheckup" 
-                    value={profileData.lastCheckup} 
-                    onChange={handleChange} 
+                  <input
+                    type="date"
+                    name="lastCheckup"
+                    value={profileData.lastCheckup}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                   />
@@ -558,7 +558,7 @@ function Profile() {
                 <AlertTriangle size={18} color="#e74c3c" />
                 Emergency Information
               </h3>
-              
+
               <div style={{
                 ...styles.formGrid,
                 gridTemplateColumns: windowWidth <= 480 ? '1fr' : 'repeat(2, 1fr)',
@@ -570,11 +570,11 @@ function Profile() {
                     <Phone size={14} color="#e74c3c" />
                     Emergency Contact
                   </label>
-                  <input 
-                    type="text" 
-                    name="emergencyContact" 
-                    value={profileData.emergencyContact} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="emergencyContact"
+                    value={profileData.emergencyContact}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="Name & Phone Number"
@@ -587,11 +587,11 @@ function Profile() {
                     <Shield size={14} color="#3498db" />
                     Insurance Provider
                   </label>
-                  <input 
-                    type="text" 
-                    name="insuranceProvider" 
-                    value={profileData.insuranceProvider} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="insuranceProvider"
+                    value={profileData.insuranceProvider}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="Insurance Company"
@@ -604,11 +604,11 @@ function Profile() {
                     <Fingerprint size={14} color="#9b59b6" />
                     Insurance ID
                   </label>
-                  <input 
-                    type="text" 
-                    name="insuranceId" 
-                    value={profileData.insuranceId} 
-                    onChange={handleChange} 
+                  <input
+                    type="text"
+                    name="insuranceId"
+                    value={profileData.insuranceId}
+                    onChange={handleChange}
                     disabled={!isEditing}
                     style={styles.input}
                     placeholder="Policy Number"
@@ -798,9 +798,15 @@ const styles = {
     padding: '0 30px',
     marginBottom: '20px',
     flexWrap: 'wrap',
+    position: 'relative',
+    zIndex: 20,
   },
   avatarContainer: {
     position: 'relative',
+    borderRadius: '50%',
+    zIndex: 2,
+    border: '4px solid #1a1f2e',
+    boxShadow: '0 0 30px rgba(52, 152, 219, 0.3)',
   },
   avatar: {
     width: '100%',
@@ -847,14 +853,17 @@ const styles = {
     paddingBottom: '10px',
   },
   userName: {
+    margin: 0,
     fontWeight: 'bold',
     color: '#ffffff',
-    marginBottom: '5px',
+    textShadow: '0 2px 10px rgba(0,0,0,0.8)',
+    fontSize: '32px',
   },
   userEmail: {
-    fontSize: '14px',
-    color: 'rgba(255,255,255,0.7)',
-    marginBottom: '10px',
+    margin: '5px 0 10px',
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: '16px',
+    textShadow: '0 1px 5px rgba(0,0,0,0.5)',
   },
   completionBadge: {
     display: 'inline-flex',
