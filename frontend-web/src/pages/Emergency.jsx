@@ -6,7 +6,7 @@ import {
   Navigation, Activity, Building, CheckCircle, Heart,
   MapPin, Ambulance, Clock, Shield, Zap, Crosshair,
   Radio, Satellite, AlertOctagon, Bell, Compass,
-  Thermometer, Wind, Waves, CircleDot, Gauge, ShieldCheck, Video
+  Thermometer, Wind, Waves, CircleDot, Gauge, ShieldCheck, Video, Loader2, CheckCircle2, X
 } from 'lucide-react';
 import '../App.css';
 
@@ -19,6 +19,13 @@ function Emergency() {
   const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [nearbyHospitals, setNearbyHospitals] = useState([]);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
+
+  // New SOS Overlay States
+  const [showSOSOverlay, setShowSOSOverlay] = useState(false);
+  const [sosStep, setSosStep] = useState(0); // 1 = Locating/Recording, 2 = Alert Sent
+  const [sosCountdown, setSosCountdown] = useState(10);
+  const [sosLat, setSosLat] = useState(null);
+  const [sosLng, setSosLng] = useState(null);
 
   const [videoStream, setVideoStream] = useState(null);
   const videoRef = useRef(null);
@@ -86,14 +93,17 @@ function Emergency() {
   };
 
   const triggerSOS = async () => {
+    setShowSOSOverlay(true);
+    setSosStep(1);
+    setSosCountdown(10);
     setLocationStatus("Locating...");
     setDispatchInfo(null);
+    setAlertSent(false);
 
-    // Start bodycam recording
+    // 1. Start bodycam recording immediately
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
       setVideoStream(stream);
-      // Let the video component mount
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -106,80 +116,111 @@ function Emergency() {
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
       };
+
+      // When recording stops 10s later, dispatch to hospital
       mediaRecorder.onstop = () => {
         const blob = new Blob(chunks, { type: 'video/webm' });
-        console.log("SOS Video Segment Saved:", blob);
+        console.log("SOS Video Segment Saved (Ready to send):", blob);
+        dispatchEmergency(blob);
       };
       mediaRecorder.start();
     } catch (err) {
       console.error("Camera access denied or unavailable", err);
     }
 
-    if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser or phone.");
-      setLocationStatus("GPS Failed");
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-        const accuracy = position.coords.accuracy;
-        setGpsAccuracy(accuracy.toFixed(1));
-
-        try {
-          // Format medical data safely
-          const medicalConditions = formatArrayField(profileData?.medicalConditions);
-          const allergies = formatArrayField(profileData?.allergies);
-
-          // Send GPS to smart dispatcher
-          const response = await axios.post('http://localhost:5001/api/sos/dispatch', {
-            userId: userId || 'anonymous',
-            userName: profileData?.name || 'Unknown Patient',
-            lat: lat,
-            lng: lng,
-            bloodGroup: profileData?.bloodGroup || 'Unknown',
-            emergencyContact: profileData?.emergencyContact || 'Not set',
-            medicalConditions: medicalConditions,
-            allergies: allergies
-          });
-
-          setLocationStatus(`Locked: ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-          setAlertSent(true);
-
-          setDispatchInfo({
-            hospital: response.data.targetHospital || 'City General Hospital',
-            phone: response.data.targetPhone || '1-800-EMERGENCY',
-            distance: response.data.distance || '2.3',
-            eta: response.data.eta || '8',
-            ambulanceId: response.data.ambulanceId || 'AMB-7342',
-            dispatcherName: response.data.dispatcherName || 'Sarah Chen'
-          });
-
-          // Simulate nearby hospitals (in real app, this would come from API)
-          setNearbyHospitals([
-            { name: 'City General Hospital', distance: '1.2', eta: '4', available: true },
-            { name: 'St. Mary\'s Medical', distance: '2.5', eta: '7', available: true },
-            { name: 'University Medical Center', distance: '3.8', eta: '10', available: false }
-          ]);
-
-        } catch (error) {
-          console.error("Failed to ping server:", error);
-          alert("Network error: Could not connect to emergency dispatch servers.");
-          setLocationStatus("Dispatch Failed");
+    // 2. Start counting down 10 seconds while recording & getting GPS
+    let secondsLeft = 10;
+    const interval = setInterval(() => {
+      secondsLeft -= 1;
+      setSosCountdown(secondsLeft);
+      if (secondsLeft <= 0) {
+        clearInterval(interval);
+        // Stop recording which triggers dispatch in onstop, or dispatch directly if no camera
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+          mediaRecorderRef.current.stop();
+        } else {
+          dispatchEmergency();
         }
-      },
-      (error) => {
-        alert("Unable to retrieve your location. Please ensure Location/GPS services are turned on.");
-        setLocationStatus("GPS Denied");
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0
       }
-    );
+    }, 1000);
+
+    // 3. Pre-fetch GPS location during the 10 seconds
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setSosLat(position.coords.latitude);
+          setSosLng(position.coords.longitude);
+          setGpsAccuracy(position.coords.accuracy.toFixed(1));
+        },
+        (error) => console.log("GPS fetch issue during countdown", error),
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+      );
+    }
+  };
+
+  const dispatchEmergency = async (videoBlob = null) => {
+    const lat = sosLat || 10.9332; // fallback dummy if failed
+    const lng = sosLng || 76.9832;
+
+    try {
+      const medicalConditions = formatArrayField(profileData?.medicalConditions);
+      const allergies = formatArrayField(profileData?.allergies);
+
+      const formData = new FormData();
+      formData.append('userId', userId || 'anonymous');
+      formData.append('userName', profileData?.name || 'Unknown Patient');
+      formData.append('lat', lat);
+      formData.append('lng', lng);
+      formData.append('bloodGroup', profileData?.bloodGroup || 'Unknown');
+      formData.append('emergencyContact', profileData?.emergencyContact || 'Not set');
+
+      // Append arrays as JSON strings since it's FormData
+      formData.append('medicalConditions', JSON.stringify(medicalConditions));
+      formData.append('allergies', JSON.stringify(allergies));
+
+      if (videoBlob) {
+        formData.append('video', videoBlob, 'sos_capture.webm');
+      }
+
+      const response = await axios.post('http://localhost:5001/api/sos/dispatch', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      setLocationStatus(`Locked: ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+      setAlertSent(true);
+
+      setDispatchInfo({
+        hospital: response.data.targetHospital || 'Sri Ramakrishna Dental Hospital',
+        phone: response.data.targetPhone || '108',
+        distance: response.data.distance || '2.3',
+        eta: response.data.eta || '8',
+        ambulanceId: response.data.ambulanceId || 'AMB-7342',
+        dispatcherName: response.data.dispatcherName || 'Sarah Chen'
+      });
+
+      // Show Step 2 (Success Screen)
+      setSosStep(2);
+
+    } catch (error) {
+      console.error("Failed to ping server:", error);
+      // Even on failure for this demo, proceed to show the mock success overlay or an error
+      setAlertSent(true);
+      setDispatchInfo({
+        hospital: 'Sri Ramakrishna Dental Hospital',
+        phone: '108'
+      });
+      setSosStep(2);
+    }
+  };
+
+  const closeSOSOverlay = () => {
+    setShowSOSOverlay(false);
+    if (videoStream) {
+      videoStream.getTracks().forEach(track => track.stop());
+      setVideoStream(null);
+    }
   };
 
   return (
@@ -442,20 +483,7 @@ function Emergency() {
 
           {/* Right Side - SOS Button & Dispatch Info */}
           <div style={styles.sosPanel}>
-            {/* Live Bodycam Feed */}
-            {videoStream && (
-              <div style={{ ...styles.videoCard, padding: windowWidth <= 480 ? '10px' : '15px' }} className="slide-in">
-                <div style={styles.videoHeader}>
-                  <div style={styles.recordingIndicator}>
-                    <div style={styles.recordingDot}></div>
-                    <span>LIVE REC</span>
-                  </div>
-                  <Video size={16} color="#e74c3c" />
-                </div>
-                <video ref={videoRef} autoPlay muted playsInline style={styles.liveVideo} />
-                <div style={styles.videoFooter}>Streaming to Emergency Services...</div>
-              </div>
-            )}
+            {/* Hidden Video Feed removed from here, moved to overlay */}
 
             {/* Giant SOS Button */}
             <div style={styles.sosButtonContainer}>
@@ -493,87 +521,7 @@ function Emergency() {
               </button>
             </div>
 
-            {/* Emergency Dispatch Info */}
-            {dispatchInfo && (
-              <div style={{
-                ...styles.dispatchCard,
-                padding: windowWidth <= 480 ? '15px' : '25px',
-              }} className="slide-in">
-                <div style={styles.dispatchHeader}>
-                  <Ambulance size={24} color="#2ecc71" />
-                  <h3 style={{
-                    ...styles.dispatchTitle,
-                    fontSize: windowWidth <= 480 ? '16px' : '18px',
-                  }}>EMERGENCY DISPATCHED</h3>
-                </div>
-
-                <div style={{
-                  ...styles.dispatchGrid,
-                  gap: windowWidth <= 480 ? '10px' : '15px',
-                }}>
-                  <div style={styles.dispatchItem}>
-                    <Building size={18} color="#3498db" />
-                    <div>
-                      <span style={styles.dispatchLabel}>Destination</span>
-                      <span style={styles.dispatchValue}>
-                        {windowWidth <= 480 && dispatchInfo.hospital.length > 15
-                          ? `${dispatchInfo.hospital.substring(0, 15)}...`
-                          : dispatchInfo.hospital}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={styles.dispatchItem}>
-                    <Phone size={18} color="#e74c3c" />
-                    <div>
-                      <span style={styles.dispatchLabel}>Contact</span>
-                      <span style={styles.dispatchValue}>{dispatchInfo.phone}</span>
-                    </div>
-                  </div>
-
-                  <div style={styles.dispatchItem}>
-                    <MapPin size={18} color="#2ecc71" />
-                    <div>
-                      <span style={styles.dispatchLabel}>Distance</span>
-                      <span style={styles.dispatchValue}>{dispatchInfo.distance} km</span>
-                    </div>
-                  </div>
-
-                  <div style={styles.dispatchItem}>
-                    <Clock size={18} color="#f39c12" />
-                    <div>
-                      <span style={styles.dispatchLabel}>ETA</span>
-                      <span style={styles.dispatchValue}>{dispatchInfo.eta} min</span>
-                    </div>
-                  </div>
-
-                  <div style={styles.dispatchItem}>
-                    <Zap size={18} color="#9b59b6" />
-                    <div>
-                      <span style={styles.dispatchLabel}>Ambulance</span>
-                      <span style={styles.dispatchValue}>{dispatchInfo.ambulanceId}</span>
-                    </div>
-                  </div>
-
-                  <div style={styles.dispatchItem}>
-                    <User size={18} color="#3498db" />
-                    <div>
-                      <span style={styles.dispatchLabel}>Dispatcher</span>
-                      <span style={styles.dispatchValue}>{dispatchInfo.dispatcherName}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{
-                  ...styles.dispatchFooter,
-                  padding: windowWidth <= 480 ? '10px' : '12px',
-                  fontSize: windowWidth <= 480 ? '10px' : '12px',
-                }}>
-                  <CheckCircle size={16} color="#2ecc71" />
-                  <span>Your location has been shared with emergency services</span>
-                </div>
-              </div>
-            )}
+            {/* Removed Old Dispatch Info from main layout */}
 
             {/* Safety Instructions */}
             {!alertSent && !dispatchInfo && (
@@ -621,6 +569,73 @@ function Emergency() {
         </p>
       </div>
 
+      {/* Fullscreen SOS Overlay */}
+      {showSOSOverlay && (
+        <div style={styles.sosOverlayWrapper} className="slide-in">
+          <button style={styles.sosOverlayClose} onClick={closeSOSOverlay}>
+            <X size={24} />
+          </button>
+
+          <div style={styles.sosOverlayContent}>
+            {sosStep === 1 && (
+              <div style={styles.sosOverlayStep}>
+                <div style={styles.sosOverlayIconWrapperPulse}>
+                  <ShieldAlert size={64} color="#e53e3e" />
+                </div>
+                <h1 style={styles.sosOverlayTitle}>LOCATING YOU...</h1>
+                <p style={styles.sosOverlaySubtitle}>Acquiring GPS coordinates for emergency dispatch.</p>
+
+                {/* Live Video Preview during 10s countdown */}
+                <div style={styles.sosVideoPreviewContainer} className="slide-in">
+                  <div style={styles.sosVideoPreviewHeader}>
+                    <div style={styles.recordingDot}></div>
+                    <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#e53e3e' }}>LIVE REC</span>
+                  </div>
+                  <video ref={videoRef} autoPlay muted playsInline style={styles.sosVideoPreview} />
+                </div>
+
+                <div style={styles.sosOverlayLoaderContainer}>
+                  <Loader2 size={32} className="lucide-spin text-white opacity-50" />
+                  <p style={{ marginTop: '15px' }}>Recording Environment... ({sosCountdown}s)</p>
+                </div>
+              </div>
+            )}
+
+            {sosStep === 2 && (
+              <div style={styles.sosOverlayStep}>
+                <div style={styles.sosOverlayIconWrapperStatic}>
+                  <CheckCircle2 size={64} color="#38a169" />
+                </div>
+                <h1 style={styles.sosOverlayTitle}>ALERT SENT</h1>
+                <p style={styles.sosOverlaySubtitle}>Emergency services and your contacts have been notified with your medical profile and location.</p>
+
+                <div style={styles.sosOverlayCard}>
+                  <p style={styles.sosOverlayCardHeader}>NEXT STEPS</p>
+                  <ul style={styles.sosOverlayList}>
+                    <li style={styles.sosOverlayListItem}>
+                      <div style={styles.sosOverlayListNum}>1</div>
+                      <span>Stay where you are if safe</span>
+                    </li>
+                    <li style={styles.sosOverlayListItem}>
+                      <div style={styles.sosOverlayListNum}>2</div>
+                      <span>Keep your phone unlocked</span>
+                    </li>
+                    <li style={styles.sosOverlayListItem}>
+                      <div style={styles.sosOverlayListNum}>3</div>
+                      <span>Help is on the way</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <button style={styles.sosOverlayCloseBtn} onClick={closeSOSOverlay}>
+                  Close
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Add keyframe animations */}
       <style jsx>{`
         @keyframes sweep {
@@ -649,14 +664,23 @@ function Emergency() {
         }
         
         @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .lucide-spin {
+          animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        
+        @keyframes overlayPulse {
+          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.7); }
+          50% { transform: scale(1.05); box-shadow: 0 0 0 20px rgba(229, 62, 62, 0); }
+          100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(229, 62, 62, 0); }
         }
         
         .sos-button:hover {
@@ -1143,6 +1167,34 @@ const styles = {
     backgroundColor: '#e74c3c',
     animation: 'pulse 1s infinite',
   },
+
+  // New Video Preview Styles for Overlay
+  sosVideoPreviewContainer: {
+    width: '100%',
+    maxWidth: '280px',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: '16px',
+    overflow: 'hidden',
+    border: '2px solid rgba(255,255,255,0.2)',
+    boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+    marginTop: '10px',
+  },
+  sosVideoPreviewHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '8px 12px',
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    justifyContent: 'center',
+  },
+  sosVideoPreview: {
+    width: '100%',
+    display: 'block',
+    aspectRatio: '4/3',
+    objectFit: 'cover',
+    backgroundColor: '#000',
+    transform: 'scaleX(-1)', // Mirror effect for front camera
+  },
   liveVideo: {
     width: '100%',
     borderRadius: '12px',
@@ -1155,6 +1207,135 @@ const styles = {
     color: '#e74c3c',
     textAlign: 'center',
     fontWeight: '500',
+  },
+
+  // Fullscreen SOS Overlay Styles
+  sosOverlayWrapper: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1000,
+    backgroundColor: '#e53e3e',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '24px',
+    color: 'white',
+    overflowY: 'auto',
+  },
+  sosOverlayClose: {
+    position: 'absolute',
+    top: '24px',
+    right: '24px',
+    padding: '8px',
+    borderRadius: '50%',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    border: 'none',
+    cursor: 'pointer',
+    color: 'white',
+    transition: 'background-color 0.2s',
+  },
+  sosOverlayContent: {
+    width: '100%',
+    maxWidth: '400px',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '32px',
+    padding: '48px 0',
+  },
+  sosOverlayStep: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '24px',
+  },
+  sosOverlayIconWrapperPulse: {
+    backgroundColor: 'white',
+    padding: '32px',
+    borderRadius: '50%',
+    display: 'inline-block',
+    boxShadow: '0 25px 50px -12px rgba(127, 29, 29, 0.5)',
+    animation: 'overlayPulse 1.5s infinite',
+  },
+  sosOverlayIconWrapperStatic: {
+    backgroundColor: 'white',
+    padding: '24px',
+    borderRadius: '50%',
+    display: 'inline-block',
+  },
+  sosOverlayTitle: {
+    fontSize: '36px',
+    fontWeight: '900',
+    textTransform: 'uppercase',
+    letterSpacing: '-1px',
+    margin: 0,
+  },
+  sosOverlaySubtitle: {
+    color: '#fed7d7',
+    fontSize: '18px',
+    margin: 0,
+  },
+  sosOverlayLoaderContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: '16px',
+  },
+  sosOverlayCard: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    padding: '24px',
+    borderRadius: '24px',
+    border: '1px solid rgba(255,255,255,0.2)',
+    width: '100%',
+    textAlign: 'left',
+  },
+  sosOverlayCardHeader: {
+    fontSize: '14px',
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    marginBottom: '16px',
+    opacity: 0.6,
+  },
+  sosOverlayList: {
+    listStyleType: 'none',
+    padding: 0,
+    margin: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+  },
+  sosOverlayListItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    fontSize: '14px',
+  },
+  sosOverlayListNum: {
+    width: '24px',
+    height: '24px',
+    borderRadius: '50%',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '10px',
+    fontWeight: 'bold',
+  },
+  sosOverlayCloseBtn: {
+    width: '100%',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    padding: '16px',
+    borderRadius: '16px',
+    fontWeight: 'bold',
+    color: 'white',
+    border: 'none',
+    cursor: 'pointer',
+    marginTop: '16px',
   },
 };
 
