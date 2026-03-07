@@ -1,15 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate, Link } from 'react-router-dom';
 import { Upload, Activity, Save, ArrowLeft, Camera, Edit3, FileImage, X, AlertTriangle } from 'lucide-react';
-import '../App.css'; 
+import '../App.css';
 
 function Scanner() {
-  const [files, setFiles] = useState([]); 
+  const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState(null);
   const [isSaved, setIsSaved] = useState(false);
-  const [currentMeds, setCurrentMeds] = useState(""); 
+  const [currentMeds, setCurrentMeds] = useState("");
+  const [showCamera, setShowCamera] = useState(false);
+  const [stream, setStream] = useState(null);
+
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -34,11 +40,52 @@ function Scanner() {
 
   const handleFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files);
-    setFiles(prev => [...prev, ...selectedFiles]); 
+    setFiles(prev => [...prev, ...selectedFiles]);
   };
 
   const removeFile = (indexToRemove) => {
     setFiles(files.filter((_, index) => index !== indexToRemove));
+  };
+
+  const startCamera = async () => {
+    setShowCamera(true);
+    try {
+      const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      setStream(mediaStream);
+      // Wait for the modal to mount
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+        }
+      }, 100);
+    } catch (err) {
+      console.error("Error accessing camera:", err);
+      alert("Camera access denied or not available.");
+      setShowCamera(false);
+    }
+  };
+
+  const stopCamera = () => {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+    setShowCamera(false);
+  };
+
+  const capturePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const context = canvasRef.current.getContext('2d');
+      canvasRef.current.width = videoRef.current.videoWidth;
+      canvasRef.current.height = videoRef.current.videoHeight;
+      context.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
+
+      canvasRef.current.toBlob((blob) => {
+        const file = new File([blob], `capture_${Date.now()}.jpg`, { type: 'image/jpeg' });
+        setFiles(prev => [...prev, file]);
+        stopCamera();
+      }, 'image/jpeg');
+    }
   };
 
   const handleAnalyze = async (e) => {
@@ -51,14 +98,14 @@ function Scanner() {
 
     const formData = new FormData();
     files.forEach((file) => {
-      formData.append("files", file); 
+      formData.append("files", file);
     });
 
     formData.append("current_meds", currentMeds);
 
     try {
       const response = await axios.post("http://localhost:8000/analyze-report", formData);
-      setReportData(response.data.data); 
+      setReportData(response.data.data);
     } catch (error) {
       console.error("Error analyzing report:", error);
       alert("Failed to analyze the report. Is the Python server running?");
@@ -78,8 +125,8 @@ function Scanner() {
       const payloadToSave = { ...reportData, patientId: userId };
 
       const formDataToSave = new FormData();
-      formDataToSave.append("reportData", JSON.stringify(payloadToSave)); 
-      
+      formDataToSave.append("reportData", JSON.stringify(payloadToSave));
+
       files.forEach((file) => {
         formDataToSave.append("files", file);
       });
@@ -87,7 +134,7 @@ function Scanner() {
       await axios.post("http://localhost:5001/api/reports/add", formDataToSave, {
         headers: { "Content-Type": "multipart/form-data" }
       });
-      
+
       setIsSaved(true);
       alert("Report AND Original Scans securely saved to your vault!");
 
@@ -96,7 +143,7 @@ function Scanner() {
       } else {
         navigate('/dashboard');
       }
-      
+
     } catch (error) {
       console.error("Error saving report:", error);
       alert("Failed to save to database. Check console.");
@@ -105,7 +152,7 @@ function Scanner() {
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '800px', margin: '0 auto', padding: '20px', fontFamily: 'sans-serif' }}>
-      
+
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
         <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#2c3e50', margin: 0 }}>
           <Activity color="#e74c3c" /> Smart Batch Scanner
@@ -118,10 +165,32 @@ function Scanner() {
       <div style={{ border: '2px dashed #bdc3c7', padding: '40px 20px', borderRadius: '12px', textAlign: 'center', backgroundColor: 'white', boxShadow: '0 4px 6px rgba(0,0,0,0.02)', marginBottom: '30px' }}>
         <div style={{ display: 'flex', justifyContent: 'center', gap: '15px', marginBottom: '20px' }}>
           <label style={{ cursor: 'pointer', backgroundColor: '#f1f8ff', color: '#3498db', padding: '15px 25px', borderRadius: '8px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px', border: '1px solid #3498db', transition: '0.2s' }}>
-            <Camera size={20} /> Add Pages
+            <FileImage size={20} /> Upload Files
             <input type="file" accept="image/*" multiple onChange={handleFileChange} style={{ display: 'none' }} />
           </label>
+          <button onClick={startCamera} style={{ cursor: 'pointer', backgroundColor: '#f9f1ff', color: '#9b59b6', padding: '15px 25px', borderRadius: '8px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px', border: '1px solid #9b59b6', transition: '0.2s' }}>
+            <Camera size={20} /> Live Camera
+          </button>
         </div>
+
+        {/* Camera Modal */}
+        {showCamera && (
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 1000, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '12px', width: '90%', maxWidth: '500px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
+                <h3 style={{ margin: 0, color: '#2c3e50' }}>Capture Report</h3>
+                <button onClick={stopCamera} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                  <X size={24} color="#e74c3c" />
+                </button>
+              </div>
+              <video ref={videoRef} autoPlay playsInline style={{ width: '100%', borderRadius: '8px', backgroundColor: '#000', marginBottom: '15px' }} />
+              <canvas ref={canvasRef} style={{ display: 'none' }} />
+              <button onClick={capturePhoto} style={{ width: '100%', padding: '15px', backgroundColor: '#2ecc71', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer', transition: 'all 0.2s' }}>
+                Snap Photo
+              </button>
+            </div>
+          </div>
+        )}
 
         {files.length > 0 && (
           <div style={{ marginBottom: '20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
@@ -135,9 +204,9 @@ function Scanner() {
             ))}
           </div>
         )}
-        
-        <button 
-          onClick={handleAnalyze} 
+
+        <button
+          onClick={handleAnalyze}
           disabled={loading || files.length === 0}
           style={{ padding: '12px 30px', backgroundColor: loading || files.length === 0 ? '#bdc3c7' : '#2c3e50', color: 'white', border: 'none', borderRadius: '8px', cursor: loading || files.length === 0 ? 'default' : 'pointer', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px', margin: '0 auto', transition: '0.2s', fontWeight: 'bold' }}
         >
@@ -198,7 +267,7 @@ function Scanner() {
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#27ae60', marginTop: 0, borderBottom: '2px solid #ecf0f1', paddingBottom: '15px' }}>
               <Edit3 size={24} /> Review Extraction
             </h2>
-            
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '30px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                 <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#7f8c8d' }}>DIAGNOSIS</label>

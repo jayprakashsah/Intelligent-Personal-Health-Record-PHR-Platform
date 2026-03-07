@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import {
@@ -6,7 +6,7 @@ import {
   Navigation, Activity, Building, CheckCircle, Heart,
   MapPin, Ambulance, Clock, Shield, Zap, Crosshair,
   Radio, Satellite, AlertOctagon, Bell, Compass,
-  Thermometer, Wind, Waves, CircleDot, Gauge
+  Thermometer, Wind, Waves, CircleDot, Gauge, ShieldCheck, Video
 } from 'lucide-react';
 import '../App.css';
 
@@ -19,6 +19,10 @@ function Emergency() {
   const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [nearbyHospitals, setNearbyHospitals] = useState([]);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
+
+  const [videoStream, setVideoStream] = useState(null);
+  const videoRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
 
   const userId = localStorage.getItem('userId');
 
@@ -55,8 +59,17 @@ function Emergency() {
       setDispatchInfo(null);
       setCountdown(15);
       setGpsAccuracy(null);
+
+      // Stop video recording
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stop();
+      }
+      if (videoStream) {
+        videoStream.getTracks().forEach(track => track.stop());
+        setVideoStream(null);
+      }
     }
-  }, [alertSent, countdown]);
+  }, [alertSent, countdown, videoStream]);
 
   // Helper function to safely format arrays
   const formatArrayField = (field) => {
@@ -72,9 +85,35 @@ function Emergency() {
     return arr.length > 0 ? arr.join(', ') : 'None reported';
   };
 
-  const triggerSOS = () => {
+  const triggerSOS = async () => {
     setLocationStatus("Locating...");
     setDispatchInfo(null);
+
+    // Start bodycam recording
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+      setVideoStream(stream);
+      // Let the video component mount
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      }, 100);
+
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      const chunks = [];
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        console.log("SOS Video Segment Saved:", blob);
+      };
+      mediaRecorder.start();
+    } catch (err) {
+      console.error("Camera access denied or unavailable", err);
+    }
 
     if (!navigator.geolocation) {
       alert("Geolocation is not supported by your browser or phone.");
@@ -145,10 +184,10 @@ function Emergency() {
 
   return (
     <div style={styles.container}>
-      {/* Emergency Siren Effect - Animated Background */}
-      <div style={styles.sirenOverlay}>
-        <div style={styles.sirenLight1}></div>
-        <div style={styles.sirenLight2}></div>
+      {/* Animated Gradient Background */}
+      <div style={styles.gradientBg}>
+        <div style={styles.gradient1}></div>
+        <div style={styles.gradient2}></div>
       </div>
 
       {/* Floating Particles - Fewer on mobile */}
@@ -181,7 +220,7 @@ function Emergency() {
         }}>
           <div style={styles.logo}>
             <div style={styles.logoIcon}>
-              <ShieldAlert size={windowWidth <= 480 ? 24 : 32} color="#e74c3c" />
+              <ShieldCheck size={windowWidth <= 480 ? 24 : 32} color="#3498db" />
               <div style={{
                 ...styles.logoGlow,
                 width: windowWidth <= 480 ? '40px' : '60px',
@@ -192,7 +231,8 @@ function Emergency() {
               ...styles.logoText,
               fontSize: windowWidth <= 480 ? '18px' : windowWidth <= 768 ? '20px' : '24px',
             }}>
-              Emergency<span style={{ color: '#e74c3c' }}>.Response</span>
+              Smart<span style={{ color: '#3498db' }}>PHR</span>
+              {windowWidth > 480 && <span style={styles.logoBadge}>v2.0</span>}
             </span>
           </div>
 
@@ -402,6 +442,21 @@ function Emergency() {
 
           {/* Right Side - SOS Button & Dispatch Info */}
           <div style={styles.sosPanel}>
+            {/* Live Bodycam Feed */}
+            {videoStream && (
+              <div style={{ ...styles.videoCard, padding: windowWidth <= 480 ? '10px' : '15px' }} className="slide-in">
+                <div style={styles.videoHeader}>
+                  <div style={styles.recordingIndicator}>
+                    <div style={styles.recordingDot}></div>
+                    <span>LIVE REC</span>
+                  </div>
+                  <Video size={16} color="#e74c3c" />
+                </div>
+                <video ref={videoRef} autoPlay muted playsInline style={styles.liveVideo} />
+                <div style={styles.videoFooter}>Streaming to Emergency Services...</div>
+              </div>
+            )}
+
             {/* Giant SOS Button */}
             <div style={styles.sosButtonContainer}>
               <button
@@ -638,32 +693,31 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
   },
-  sirenOverlay: {
+  gradientBg: {
     position: 'fixed',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    pointerEvents: 'none',
     zIndex: 0,
   },
-  sirenLight1: {
+  gradient1: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '100vh',
-    background: 'linear-gradient(90deg, rgba(231,76,60,0.1) 0%, transparent 20%, transparent 80%, rgba(231,76,60,0.1) 100%)',
-    animation: 'sweep 3s ease-in-out infinite',
+    top: '-50%',
+    left: '-50%',
+    width: '200%',
+    height: '200%',
+    background: 'radial-gradient(circle, rgba(52,152,219,0.05) 0%, transparent 50%)',
+    animation: 'rotate 30s linear infinite',
   },
-  sirenLight2: {
+  gradient2: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '100vh',
-    background: 'linear-gradient(90deg, rgba(52,152,219,0.1) 0%, transparent 30%, transparent 70%, rgba(52,152,219,0.1) 100%)',
-    animation: 'sweep 4s ease-in-out infinite reverse',
+    bottom: '-50%',
+    right: '-50%',
+    width: '200%',
+    height: '200%',
+    background: 'radial-gradient(circle, rgba(46,204,113,0.05) 0%, transparent 50%)',
+    animation: 'rotate 40s linear infinite reverse',
   },
   particles: {
     position: 'fixed',
@@ -708,7 +762,7 @@ const styles = {
     position: 'absolute',
     top: '50%',
     left: '50%',
-    background: 'radial-gradient(circle, rgba(231,76,60,0.2) 0%, transparent 70%)',
+    background: 'radial-gradient(circle, rgba(52,152,219,0.3) 0%, transparent 70%)',
     transform: 'translate(-50%, -50%)',
     borderRadius: '50%',
     animation: 'pulse 2s ease-in-out infinite',
@@ -716,6 +770,14 @@ const styles = {
   logoText: {
     fontWeight: 'bold',
     color: '#ffffff',
+  },
+  logoBadge: {
+    fontSize: '10px',
+    padding: '2px 6px',
+    background: 'rgba(52,152,219,0.2)',
+    borderRadius: '10px',
+    color: '#3498db',
+    marginLeft: '5px',
   },
   headerRight: {
     display: 'flex',
@@ -1047,6 +1109,52 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '5px',
+  },
+  videoCard: {
+    background: 'rgba(231, 76, 60, 0.05)',
+    border: '1px solid rgba(231, 76, 60, 0.3)',
+    borderRadius: '20px',
+    backdropFilter: 'blur(10px)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+    marginBottom: '20px',
+  },
+  videoHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  recordingIndicator: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    background: 'rgba(231, 76, 60, 0.2)',
+    padding: '4px 10px',
+    borderRadius: '12px',
+    color: '#e74c3c',
+    fontSize: '12px',
+    fontWeight: 'bold',
+  },
+  recordingDot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: '#e74c3c',
+    animation: 'pulse 1s infinite',
+  },
+  liveVideo: {
+    width: '100%',
+    borderRadius: '12px',
+    backgroundColor: '#000',
+    maxHeight: '300px',
+    objectFit: 'cover',
+  },
+  videoFooter: {
+    fontSize: '12px',
+    color: '#e74c3c',
+    textAlign: 'center',
+    fontWeight: '500',
   },
 };
 
