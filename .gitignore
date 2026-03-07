@@ -1,0 +1,9 @@
+.env
+**/.env
+node_modules/
+__pycache__/
+*.pyc
+backend-main/uploads/
+backend-ai/audio_reports/
+backend-ai/scans/
+.DS_Store
