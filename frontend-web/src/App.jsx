@@ -12,6 +12,7 @@ import Reminders from './pages/Reminders';
 import ConfirmReminders from './pages/ConfirmReminders';
 import EditReport from './pages/EditReport';
 import Lifestyle from './pages/Lifestyle';
+import SymptomAnalyzer from './pages/SymptomAnalyzer';
 
 function App() {
   return (
@@ -20,23 +21,24 @@ function App() {
         {/* PUBLIC ROUTES */}
         {/* 1. The Emergency Page is now the absolute first screen! */}
         <Route path="/" element={<Emergency />} />
-        
+
         {/* 2. Login is moved to its own page */}
         <Route path="/login" element={<Login />} />
-        
+
         {/* PROTECTED ROUTES: Wrapped inside the MainLayout frame */}
         <Route element={<MainLayout />}>
           <Route path="/home" element={<Home />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/scan" element={<Scanner />} />
           <Route path="/profile" element={<Profile />} />
-<Route path="/hospitals" element={<Hospitals />} />          {/* We also keep Emergency available inside the dashboard just in case */}
+          <Route path="/hospitals" element={<Hospitals />} />          {/* We also keep Emergency available inside the dashboard just in case */}
           <Route path="/emergency" element={<Emergency />} />
           <Route path="/chat" element={<ChatAgent />} />
           <Route path="/reminders" element={<Reminders />} />
           <Route path="/confirm-reminders" element={<ConfirmReminders />} />
           <Route path="/edit/:id" element={<EditReport />} />
           <Route path="/lifestyle" element={<Lifestyle />} />
+          <Route path="/symptom-analyzer" element={<SymptomAnalyzer />} />
         </Route>
 
         {/* Catch-all redirects back to the emergency home page */}

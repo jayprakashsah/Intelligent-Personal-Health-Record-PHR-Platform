@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
-import { 
-  AlertTriangle, Phone, ShieldAlert, Droplet, User, 
+import {
+  AlertTriangle, Phone, ShieldAlert, Droplet, User,
   Navigation, Activity, Building, CheckCircle, Heart,
   MapPin, Ambulance, Clock, Shield, Zap, Crosshair,
   Radio, Satellite, AlertOctagon, Bell, Compass,
@@ -19,7 +19,7 @@ function Emergency() {
   const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [nearbyHospitals, setNearbyHospitals] = useState([]);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
-  
+
   const userId = localStorage.getItem('userId');
 
   // Handle window resize
@@ -27,7 +27,7 @@ function Emergency() {
     const handleResize = () => {
       setWindowWidth(window.innerWidth);
     };
-    
+
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -75,7 +75,7 @@ function Emergency() {
   const triggerSOS = () => {
     setLocationStatus("Locating...");
     setDispatchInfo(null);
-    
+
     if (!navigator.geolocation) {
       alert("Geolocation is not supported by your browser or phone.");
       setLocationStatus("GPS Failed");
@@ -88,7 +88,7 @@ function Emergency() {
         const lng = position.coords.longitude;
         const accuracy = position.coords.accuracy;
         setGpsAccuracy(accuracy.toFixed(1));
-        
+
         try {
           // Format medical data safely
           const medicalConditions = formatArrayField(profileData?.medicalConditions);
@@ -108,7 +108,7 @@ function Emergency() {
 
           setLocationStatus(`Locked: ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
           setAlertSent(true);
-          
+
           setDispatchInfo({
             hospital: response.data.targetHospital || 'City General Hospital',
             phone: response.data.targetPhone || '1-800-EMERGENCY',
@@ -195,7 +195,7 @@ function Emergency() {
               Emergency<span style={{ color: '#e74c3c' }}>.Response</span>
             </span>
           </div>
-          
+
           <div style={styles.headerRight}>
             {userId ? (
               <Link to="/home" style={{
@@ -266,7 +266,7 @@ function Emergency() {
                 <Heart size={18} color="#e74c3c" />
                 Critical Information
               </h3>
-              
+
               {profileData ? (
                 <div style={{
                   ...styles.vitalGrid,
@@ -282,7 +282,7 @@ function Emergency() {
                       <span style={styles.vitalValue}>{profileData.bloodGroup || "O+"}</span>
                     </div>
                   </div>
-                  
+
                   <div style={{
                     ...styles.vitalCard,
                     padding: windowWidth <= 480 ? '12px' : '15px',
@@ -404,7 +404,7 @@ function Emergency() {
           <div style={styles.sosPanel}>
             {/* Giant SOS Button */}
             <div style={styles.sosButtonContainer}>
-              <button 
+              <button
                 onClick={triggerSOS}
                 disabled={alertSent}
                 style={{
@@ -417,9 +417,9 @@ function Emergency() {
                 className={alertSent ? '' : 'sos-button'}
               >
                 <div style={styles.sosButtonInner}>
-                  <AlertTriangle size={alertSent 
+                  <AlertTriangle size={alertSent
                     ? (windowWidth <= 480 ? 28 : windowWidth <= 768 ? 36 : 48)
-                    : (windowWidth <= 480 ? 40 : windowWidth <= 768 ? 56 : 72)} 
+                    : (windowWidth <= 480 ? 40 : windowWidth <= 768 ? 56 : 72)}
                   />
                   <span style={{
                     ...styles.sosText,

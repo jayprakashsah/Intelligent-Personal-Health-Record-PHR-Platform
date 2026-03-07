@@ -309,5 +309,168 @@ async def generate_lifestyle(request: LifestyleRequest):
         traceback.print_exc()
         return JSONResponse(content={"status": "error", "message": str(e)}, status_code=500)
     
+# --- 5. VOICE SYMPTOM ANALYZER ---
+@app.post("/analyze-symptoms-audio")
+async def analyze_symptoms_audio(
+    audio: UploadFile = File(...),
+    patient_context: str = Form(default="No history provided.")
+):
+    import uuid
+    try:
+        mime_type = audio.content_type or "audio/webm"
+        print(f"\n🎙️ Symptom Analysis Audio Received: {audio.filename} ({mime_type})")
+        print(f"🔒 Patient Context: {patient_context[:100]}...")
+        audio_bytes = await audio.read()
+        
+        prompt = f"""
+        You are an elite Medical Consultant AI. You have received an audio file where a patient is describing their symptoms.
+        
+        HERE IS THE PATIENT'S ACTUAL MEDICAL RECORD (YOUR SOURCE OF TRUTH):
+        {patient_context}
+
+        TASK:
+        1. Transcribe the audio exactly.
+        2. Identify the language spoken.
+        3. Analyze the symptoms and provide:
+           - The likely condition.
+           - Immediate safe remedies.
+           - Suggested tablets/drugs ONLY if you are absolutely sure of the safety and it is an over-the-counter medicine. CROSS-REFERENCE WITH THEIR MEDICAL RECORD TO AVOID DANGEROUS DRUG INTERACTIONS. If unsure, state "Consult Doctor".
+           - Safety precautions.
+        4. Identify affected body parts from this list: ["head", "neck", "chest", "stomach", "pelvis", "arm_left", "arm_right", "leg_left", "leg_right", "back"]. Return an array of these precise strings. Return empty array if not applicable.
+        5. Draft a 'voiceResponse' that speaks directly back to the patient IN THE EXACT SAME LANGUAGE they used. It should cross-reference their history context if relevant.
+        
+        Return STRICTLY as a JSON object:
+        {{
+            "transcription": "The spoken words",
+            "detectedLanguage": "The language code (e.g., 'en', 'es', 'hi', 'te', 'ta', 'fr')",
+            "likelyCondition": "String",
+            "immediateRemedies": ["String", "String"],
+            "suggestedTablets": ["String", "String"],
+            "safetyPrecautions": ["String", "String"],
+            "affected_body_parts": ["string from the allowed list"],
+            "voiceResponse": "The text to speak back to the user in their native language."
+        }}
+        """
+        
+        audio_part = types.Part.from_bytes(
+            data=audio_bytes,
+            mime_type=mime_type
+        )
+        
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=[prompt, audio_part],
+            config=types.GenerateContentConfig(response_mime_type="application/json")
+        )
+        
+        extracted_data = json.loads(response.text)
+        print(f"✅ Voice Analysis complete. Detected Lang: {extracted_data.get('detectedLanguage')}")
+
+        # Generate Audio Response
+        lang_code = extracted_data.get('detectedLanguage', 'en')
+        if len(lang_code) > 2 and '-' not in lang_code:
+            lang_code = lang_code[:2]
+
+        audio_text = extracted_data.get('voiceResponse', 'Analysis complete.')
+        try:
+            tts = gTTS(text=audio_text, lang=lang_code)
+        except ValueError:
+            # fallback to english if language not supported by gtts
+            print(f"⚠️ gTTS language '{lang_code}' not supported. Falling back to 'en'.")
+            tts = gTTS(text=audio_text, lang='en')
+
+        uid = str(uuid.uuid4())[:8]
+        a_name = f"symptom_reply_{uid}.mp3"
+        a_path = os.path.join("audio_reports", a_name)
+        tts.save(a_path)
+        
+        extracted_data["voiceReportUrl"] = f"http://localhost:8000/audio/{a_name}"
+        
+        return JSONResponse(content={"status": "success", "data": extracted_data})
+        
+    except Exception as e:
+        print("\n❌ AUDIO SYMPTOM ANALYZER ERROR:")
+        traceback.print_exc()
+        return JSONResponse(content={"status": "error", "message": str(e)}, status_code=500)
+
+class SymptomTextRequest(BaseModel):
+    text: str
+    patient_context: str = "No history provided."
+
+@app.post("/analyze-symptoms-text")
+async def analyze_symptoms_text(request: SymptomTextRequest):
+    import uuid
+    try:
+        user_text = request.text
+        context = request.patient_context
+        print(f"\n📝 Symptom Analysis Text Received: {user_text}")
+        print(f"🔒 Patient Context: {context[:100]}...")
+        
+        prompt = f"""
+        You are an elite Medical Consultant AI. You have received a text where a patient is describing their symptoms.
+        
+        Patient Text: "{user_text}"
+        
+        HERE IS THE PATIENT'S ACTUAL MEDICAL RECORD (YOUR SOURCE OF TRUTH):
+        {context}
+
+        TASK:
+        1. Identify the language the patient used.
+        2. Analyze the symptoms and provide:
+           - The likely condition.
+           - Immediate safe remedies.
+           - Suggested tablets/drugs ONLY if you are absolutely sure of the safety and it is an over-the-counter medicine. CROSS-REFERENCE WITH THEIR MEDICAL RECORD TO AVOID DANGEROUS DRUG INTERACTIONS. If unsure, state "Consult Doctor".
+           - Safety precautions.
+        3. Identify affected body parts from this list: ["head", "neck", "chest", "stomach", "pelvis", "arm_left", "arm_right", "leg_left", "leg_right", "back"]. Return an array of these precise strings. Return empty array if not applicable.
+        4. Draft a 'voiceResponse' that speaks directly back to the patient IN THE EXACT SAME LANGUAGE they used. It should cross-reference their history context if relevant.
+        
+        Return STRICTLY as a JSON object:
+        {{
+            "transcription": "The original text provided",
+            "detectedLanguage": "The language code (e.g., 'en', 'es', 'hi', 'te', 'ta', 'fr')",
+            "likelyCondition": "String",
+            "immediateRemedies": ["String", "String"],
+            "suggestedTablets": ["String", "String"],
+            "safetyPrecautions": ["String", "String"],
+            "affected_body_parts": ["string from the allowed list"],
+            "voiceResponse": "The text to speak back to the user in their native language."
+        }}
+        """
+        
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=[prompt],
+            config=types.GenerateContentConfig(response_mime_type="application/json")
+        )
+        
+        extracted_data = json.loads(response.text)
+        print(f"✅ Text Analysis complete. Detected Lang: {extracted_data.get('detectedLanguage')}")
+
+        # Generate Audio Response
+        lang_code = extracted_data.get('detectedLanguage', 'en')
+        if len(lang_code) > 2 and '-' not in lang_code:
+            lang_code = lang_code[:2]
+
+        audio_text = extracted_data.get('voiceResponse', 'Analysis complete.')
+        try:
+            tts = gTTS(text=audio_text, lang=lang_code)
+        except ValueError:
+            print(f"⚠️ gTTS language '{lang_code}' not supported. Falling back to 'en'.")
+            tts = gTTS(text=audio_text, lang='en')
+
+        uid = str(uuid.uuid4())[:8]
+        a_name = f"symptom_reply_{uid}.mp3"
+        a_path = os.path.join("audio_reports", a_name)
+        tts.save(a_path)
+        
+        extracted_data["voiceReportUrl"] = f"http://localhost:8000/audio/{a_name}"
+        
+        return JSONResponse(content={"status": "success", "data": extracted_data})
+        
+    except Exception as e:
+        print("\n❌ TEXT SYMPTOM ANALYZER ERROR:")
+        traceback.print_exc()
+        return JSONResponse(content={"status": "error", "message": str(e)}, status_code=500)
+
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
