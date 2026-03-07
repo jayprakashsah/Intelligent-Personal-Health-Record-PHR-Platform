@@ -1,8 +1,0 @@
-{
-  "name": "Smart PHR",
-  "description": "AI-powered personal health record system with medical report analysis, SOS emergency alerts, and nearby hospital tracking.",
-  "requestFramePermissions": [
-    "camera",
-    "geolocation"
-  ]
-}
