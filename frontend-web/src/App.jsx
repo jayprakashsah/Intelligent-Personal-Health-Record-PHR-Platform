@@ -1,5 +1,4 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Scanner from './pages/Scanner';
@@ -15,6 +14,7 @@ import EditReport from './pages/EditReport';
 import Lifestyle from './pages/Lifestyle';
 import SymptomAnalyzer from './pages/SymptomAnalyzer';
 import DeviceHealth from './pages/DeviceHealth';
+import Community from './pages/Community';
 
 
 function App() {
@@ -22,8 +22,8 @@ function App() {
     <Router>
       <Routes>
         {/* PUBLIC ROUTES */}
-        {/* 1. The Landing Page is now the absolute first screen! */}
-        <Route path="/" element={<LandingPage />} />
+        {/* 1. The Emergency Page is now the absolute first screen! */}
+        <Route path="/" element={<Emergency />} />
 
         {/* 2. Login is moved to its own page */}
         <Route path="/login" element={<Login />} />
@@ -43,6 +43,7 @@ function App() {
           <Route path="/lifestyle" element={<Lifestyle />} />
           <Route path="/symptom-analyzer" element={<SymptomAnalyzer />} />
           <Route path="/device-health" element={<DeviceHealth />} />
+          <Route path="/community" element={<Community />} />
         </Route>
 
         {/* Catch-all redirects back to the emergency home page */}

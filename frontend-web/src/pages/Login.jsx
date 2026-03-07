@@ -92,9 +92,8 @@ function Login() {
         localStorage.removeItem('rememberedEmail');
       }
 
-      // Show success message
-      alert(`✨ ${response.data.message}`);
-      navigate('/dashboard');
+      // Skip success alert and directly redirect to Home
+      navigate('/home');
 
     } catch (error) {
       alert(error.response?.data?.message || "Server error. Is Node.js running?");

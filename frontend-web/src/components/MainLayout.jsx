@@ -4,7 +4,7 @@ import {
   Activity, Home, FileText, AlertCircle, Building, User,
   Settings, LogOut, Bell, Shield, Menu, X, ChevronDown,
   Heart, Sparkles, Zap, Moon, Sun, Fingerprint, HelpCircle,
-  Maximize2, Minimize2, Wifi, Battery, Cpu, ShieldCheck, Watch
+  Maximize2, Minimize2, Wifi, Battery, Cpu, ShieldCheck, Watch, Users
 } from 'lucide-react';
 import '../App.css';
 
@@ -85,7 +85,8 @@ function MainLayout() {
       '/hospitals': { color: '#9b59b6', bg: 'rgba(155,89,182,0.1)' },
       '/reminders': { color: '#f39c12', bg: 'rgba(243,156,18,0.1)' },
       '/lifestyle': { color: '#e84342', bg: 'rgba(232,67,66,0.1)' },
-      '/device-health': { color: '#00d2d3', bg: 'rgba(0,210,211,0.1)' } // Added styling for devices tab
+      '/device-health': { color: '#00d2d3', bg: 'rgba(0,210,211,0.1)' },
+      '/community': { color: '#1abc9c', bg: 'rgba(26,188,156,0.1)' } // Added styling for community tab
     };
 
     const activeColor = colors[path]?.color || '#3498db';
@@ -196,10 +197,15 @@ function MainLayout() {
                 <span>Plan</span>
               </Link>
               
-              {/* Added Devices Link Here */}
               <Link to="/device-health" style={getTabStyle('/device-health')} className="nav-link-3d">
                 <Watch size={18} />
                 <span>Devices</span>
+              </Link>
+
+              {/* Added Community Link */}
+              <Link to="/community" style={getTabStyle("/community")} className="nav-link-3d">
+                <Users size={18} />
+                <span>Community</span>
               </Link>
 
               <Link to="/emergency" style={getTabStyle('/emergency')} className="nav-link-3d">
@@ -445,9 +451,13 @@ function MainLayout() {
               <Heart size={18} /> Plan
             </Link>
             
-            {/* Added Devices Link Here for Mobile */}
             <Link to="/device-health" style={getTabStyle('/device-health')} onClick={() => setMobileMenuOpen(false)}>
               <Watch size={18} /> Devices
+            </Link>
+
+            {/* Added Community Link Here for Mobile */}
+            <Link to="/community" style={getTabStyle('/community')} onClick={() => setMobileMenuOpen(false)}>
+              <Users size={18} /> Community
             </Link>
 
             <Link to="/emergency" style={getTabStyle('/emergency')} onClick={() => setMobileMenuOpen(false)}>
