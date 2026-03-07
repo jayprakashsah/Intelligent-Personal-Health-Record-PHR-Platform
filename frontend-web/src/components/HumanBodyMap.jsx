@@ -77,8 +77,8 @@ const styles = {
     mapWrapper: {
         position: 'relative',
         width: '100%',
-        maxWidth: '280px',
-        aspectRatio: '1/2',
+        maxWidth: '350px',
+        aspectRatio: '1 / 2.2',
         display: 'flex',
         justifyContent: 'center'
     },
