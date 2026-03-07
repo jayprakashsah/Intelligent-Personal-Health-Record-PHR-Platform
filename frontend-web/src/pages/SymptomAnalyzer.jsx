@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { Mic, Image as ImageIcon, Loader2, Volume2, ShieldCheck, Activity, AlertCircle, Square, Pill, FileText, CheckCircle2, Send, HeartPulse, MapPin, Building2, ExternalLink } from 'lucide-react';
-import HumanBodyMap from '../components/HumanBodyMap';
+import { Mic, Image as ImageIcon, Loader2, Volume2, ShieldCheck, Activity, AlertCircle, Square, Pill, FileText, CheckCircle2, Send, HeartPulse, MapPin, Building2, ExternalLink, UploadCloud } from 'lucide-react';
 import '../App.css';
 
 function SymptomAnalyzer() {
@@ -13,6 +12,9 @@ function SymptomAnalyzer() {
     const [textInput, setTextInput] = useState('');
     const [patientContext, setPatientContext] = useState("No medical history loaded yet.");
     const [location, setLocation] = useState(null);
+    const [skinImagePreview, setSkinImagePreview] = useState(null);
+    const [skinAnalysisResult, setSkinAnalysisResult] = useState(null);
+    const [isAnalyzingSkin, setIsAnalyzingSkin] = useState(false);
     const userId = localStorage.getItem('userId');
 
     const mediaRecorderRef = useRef(null);
@@ -134,9 +136,7 @@ function SymptomAnalyzer() {
                 setAnalysisResult(data.data);
                 if (data.data.voiceReportUrl) {
                     setAudioUrl(data.data.voiceReportUrl);
-                    // Auto play the response aloud
-                    const audio = new Audio(data.data.voiceReportUrl);
-                    audio.play().catch(e => console.error("Audio playback error:", e));
+                    // FIXED AUDIO BUG: Removing programmatic .play() since HTML <audio autoPlay> handles it!
                 }
             } else {
                 console.error("Analysis Error:", data.message);
@@ -147,6 +147,38 @@ function SymptomAnalyzer() {
             alert("Network error connecting to the AI Engine.");
         } finally {
             setIsProcessing(false);
+        }
+    };
+
+    const handleSkinImageUpload = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        setSkinImagePreview(URL.createObjectURL(file));
+        setIsAnalyzingSkin(true);
+        setSkinAnalysisResult(null);
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        try {
+            const response = await fetch('http://localhost:8000/analyze-skin', {
+                method: 'POST',
+                body: formData,
+            });
+
+            const data = await response.json();
+            if (data.status === 'success' && data.predictions) {
+                setSkinAnalysisResult(data.predictions);
+            } else {
+                console.error("Skin Analysis Error:", data.message);
+                alert("Failed to analyze skin image. " + data.message);
+            }
+        } catch (error) {
+            console.error("Network Error:", error);
+            alert("Network error connecting to the AI Engine for skin analysis.");
+        } finally {
+            setIsAnalyzingSkin(false);
         }
     };
 
@@ -174,8 +206,7 @@ function SymptomAnalyzer() {
                 setAnalysisResult(data.data);
                 if (data.data.voiceReportUrl) {
                     setAudioUrl(data.data.voiceReportUrl);
-                    const audio = new Audio(data.data.voiceReportUrl);
-                    audio.play().catch(e => console.error("Audio playback error:", e));
+                    // FIXED AUDIO BUG: Removing programmatic .play() since HTML <audio autoPlay> handles it!
                 }
             } else {
                 console.error("Analysis Error:", data.message);
@@ -202,19 +233,60 @@ function SymptomAnalyzer() {
 
             <div style={styles.grid}>
 
-                {/* LEFT COLUMN: INTERACTIVE BODY MAP */}
+                {/* LEFT COLUMN: SKIN CANCER CLASSIFICATION */}
                 <div style={styles.card} className="glass-card">
                     <div style={styles.cardHeader}>
                         <div style={{ ...styles.iconWrapper, background: 'rgba(155, 89, 182, 0.2)' }}>
-                            <HeartPulse size={24} color="#9b59b6" />
+                            <ImageIcon size={24} color="#9b59b6" />
                         </div>
-                        <h2 style={styles.cardTitle}>Digital Twin Mapping</h2>
+                        <h2 style={styles.cardTitle}>Dermatology AI</h2>
                     </div>
-                    <p style={styles.cardDesc}>AI matches your symptoms dynamically to an interactive Body Map.</p>
+                    <p style={styles.cardDesc}>Upload a clear image of your skin condition. Our elite vision neural network will screen it for melanoma and other conditions instantly.</p>
 
-                    <div style={styles.bodyMapContainer}>
-                        <HumanBodyMap activeParts={analysisResult?.affected_body_parts || []} />
+                    <div style={styles.skinUploadArea}>
+                        {skinImagePreview ? (
+                            <img src={skinImagePreview} alt="Skin Preview" style={styles.skinImagePreview} />
+                        ) : (
+                            <div style={styles.uploadPlaceholder}>
+                                <UploadCloud size={40} color="rgba(255,255,255,0.4)" />
+                                <p style={styles.uploadPlaceholderText}>Click to upload skin image</p>
+                            </div>
+                        )}
+                        <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleSkinImageUpload}
+                            style={styles.fileInputOverlay}
+                            title="Upload Skin Image"
+                        />
                     </div>
+
+                    {isAnalyzingSkin && (
+                        <div style={{ ...styles.processingState, marginTop: '20px' }}>
+                            <Loader2 size={30} color="#9b59b6" className="spin" />
+                            <p style={{ color: '#fff', marginTop: '10px' }}>Analyzing skin patterns...</p>
+                        </div>
+                    )}
+
+                    {skinAnalysisResult && !isAnalyzingSkin && (
+                        <div style={styles.skinResultsContainer} className="fade-in-up">
+                            <h4 style={{ color: '#9b59b6', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <Activity size={18} /> Vision Analysis Results
+                            </h4>
+                            {skinAnalysisResult.map((res, i) => (
+                                <div key={i} style={styles.predictionRow}>
+                                    <div style={styles.predictionHeader}>
+                                        <span style={styles.predictionLabel}>{res.label}</span>
+                                        <span style={styles.predictionScore}>{res.confidence}%</span>
+                                    </div>
+                                    <div style={styles.predictionBarBg}>
+                                        <div style={{ ...styles.predictionBarFill, width: `${res.confidence}%`, background: res.confidence > 50 && res.label.toLowerCase().includes('malignant') ? '#e74c3c' : res.confidence > 50 ? '#f1c40f' : '#2ecc71' }}></div>
+                                    </div>
+                                </div>
+                            ))}
+                            <p style={styles.skinWarning}>⚠ AI screening is not a diagnosis. Always consult a dermatologist.</p>
+                        </div>
+                    )}
                 </div>
 
                 {/* RIGHT COLUMN: VOICE & TEXT ANALYSIS (Active) */}
@@ -802,6 +874,86 @@ const styles = {
         fontSize: '14px',
         fontWeight: '600',
         border: 'none',
+    },
+    skinUploadArea: {
+        width: '100%',
+        height: '220px',
+        backgroundColor: 'rgba(0,0,0,0.2)',
+        borderRadius: '15px',
+        border: '2px dashed rgba(155, 89, 182, 0.4)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+        overflow: 'hidden',
+        cursor: 'pointer',
+        transition: 'all 0.3s ease',
+    },
+    uploadPlaceholder: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '10px'
+    },
+    uploadPlaceholderText: {
+        color: 'rgba(255,255,255,0.5)',
+        fontSize: '14px',
+        margin: 0
+    },
+    skinImagePreview: {
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover'
+    },
+    fileInputOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: '100%',
+        height: '100%',
+        opacity: 0,
+        cursor: 'pointer'
+    },
+    skinResultsContainer: {
+        marginTop: '25px',
+        padding: '20px',
+        backgroundColor: 'rgba(155, 89, 182, 0.1)',
+        borderRadius: '12px',
+        border: '1px solid rgba(155, 89, 182, 0.2)',
+    },
+    predictionRow: {
+        marginBottom: '15px'
+    },
+    predictionHeader: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        marginBottom: '5px'
+    },
+    predictionLabel: {
+        fontSize: '14px',
+        color: '#fff',
+        fontWeight: '500'
+    },
+    predictionScore: {
+        fontSize: '14px',
+        color: 'rgba(255,255,255,0.7)'
+    },
+    predictionBarBg: {
+        height: '6px',
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderRadius: '3px',
+        overflow: 'hidden'
+    },
+    predictionBarFill: {
+        height: '100%',
+        transition: 'width 1s cubic-bezier(0.4, 0, 0.2, 1)'
+    },
+    skinWarning: {
+        fontSize: '11px',
+        color: 'rgba(255,255,255,0.4)',
+        marginTop: '20px',
+        fontStyle: 'italic',
+        textAlign: 'center'
     }
 };
 
