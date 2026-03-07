@@ -544,7 +544,11 @@ skin_classifier = pipeline("image-classification", model="Anwarkh1/Skin_Cancer-I
 print("✅ Dermatology AI Model Loaded Successfully!")
 
 @app.post("/analyze-skin")
-async def analyze_skin(image: UploadFile = File(...)):
+async def analyze_skin(
+    image: UploadFile = File(...),
+    lat: Optional[float] = Form(default=None),
+    lon: Optional[float] = Form(default=None)
+):
     try:
         print(f"\n🔬 Dermatology Analysis Started for: {image.filename}")
         image_data = await image.read()
@@ -559,14 +563,92 @@ async def analyze_skin(image: UploadFile = File(...)):
         
         # Format the predictions for the frontend
         formatted_results = []
+        top_prediction = None
+        max_score = -1
+
         for pred in predictions:
+            score = round(pred['score'] * 100, 2)
+            label = pred['label']
             formatted_results.append({
-                "label": pred['label'],
-                "confidence": round(pred['score'] * 100, 2)
+                "label": label,
+                "confidence": score
             })
-            
+            if score > max_score:
+                max_score = score
+                top_prediction = label
+
         print("✅ Dermatology Analysis Complete:", formatted_results)
-        return JSONResponse(content={"status": "success", "predictions": formatted_results})
+
+        # Retrieve Safe Recommendations from Gemini
+        gemini_recommendations = None
+        if top_prediction:
+            try:
+                print(f"🧠 Querying Gemini for top skin prediction: {top_prediction}")
+                
+                location_context = ""
+                if lat and lon:
+                    location_context = f"\nTHE PATIENT IS CURRENTLY AT LATITUDE: {lat}, LONGITUDE: {lon}.\n"
+
+                prompt = f"""
+                You are an elite Medical Consultant AI assisting a Dermatologist.
+                A highly-accurate computer vision model just analyzed a patient's skin and identified: {top_prediction} (Confidence: {max_score}%).
+                {location_context}
+                
+                TASK:
+                1. Provide safety precautions the patient should take immediately for '{top_prediction}'.
+                2. Suggest tablets/drugs or ointments ONLY if you are absolutely sure of the safety and it is an OVER-THE-COUNTER (OTC) medicine commonly used for this exact condition. 
+                3. If the condition is severe (like Melanoma or Carcinoma), explicitly state "Consult Doctor Immediately" in the suggested tablets array and do NOT hallucinate or suggest random medications.
+                4. If latitude and longitude are provided, determine the exact medical specialist needed (e.g., Dermatologist, Oncologist). Use Google Search to find exactly 3 real, currently open clinics/hospitals near this location that match this exact need.
+                
+                Return ONLY a JSON object perfectly formatted inside a ```json block with this exact structure:
+                {{
+                    "suggestedTablets": ["List", "of", "strings"],
+                    "safetyPrecautions": ["List", "of", "strings"],
+                    "recommendedSpecialist": "string (or null if no location)",
+                    "hospitals": [
+                        {{
+                            "name": "string",
+                            "address": "string",
+                            "isOpen": true,
+                            "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=..."
+                        }}
+                    ]
+                }}
+                """
+                
+                config_kwargs = {}
+                if lat and lon:
+                    config_kwargs["tools"] = [{"google_search": {}}]
+                else:
+                    config_kwargs["response_mime_type"] = "application/json"
+
+                response = client.models.generate_content(
+                    model='gemini-2.5-flash',
+                    contents=[prompt],
+                    config=types.GenerateContentConfig(**config_kwargs)
+                )
+                
+                raw_text = response.text
+                if raw_text.startswith("```json"):
+                    raw_text = raw_text.replace("```json\n", "", 1)
+                    if raw_text.endswith("```"):
+                        raw_text = raw_text[:-3]
+                elif raw_text.startswith("```"):
+                    raw_text = raw_text.replace("```\n", "", 1)
+                    if raw_text.endswith("```"):
+                        raw_text = raw_text[:-3]
+
+                gemini_recommendations = json.loads(raw_text.strip())
+                print(f"✅ Gemini Recommendations generated successfully.")
+            except Exception as gemini_err:
+                print(f"⚠️ Failed to get Gemini recommendations for skin condition. {gemini_err}")
+                gemini_recommendations = None
+
+        return JSONResponse(content={
+            "status": "success", 
+            "predictions": formatted_results, 
+            "recommendations": gemini_recommendations
+        })
         
     except Exception as e:
         print("\n❌ DERMATOLOGY ANALYZER ERROR:")

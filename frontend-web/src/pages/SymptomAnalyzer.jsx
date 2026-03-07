@@ -11,10 +11,12 @@ function SymptomAnalyzer() {
     const [animationClass, setAnimationClass] = useState('');
     const [textInput, setTextInput] = useState('');
     const [patientContext, setPatientContext] = useState("No medical history loaded yet.");
-    const [location, setLocation] = useState(null);
+    const [location, setLocation] = useState({ lat: 40.7128, lon: -74.0060 }); // Default to NYC for demo purposes if geolocation is blocked
     const [skinImagePreview, setSkinImagePreview] = useState(null);
     const [skinAnalysisResult, setSkinAnalysisResult] = useState(null);
+    const [skinRecommendations, setSkinRecommendations] = useState(null);
     const [isAnalyzingSkin, setIsAnalyzingSkin] = useState(false);
+    const [hospitalOverlayData, setHospitalOverlayData] = useState(null);
     const userId = localStorage.getItem('userId');
 
     const mediaRecorderRef = useRef(null);
@@ -71,7 +73,7 @@ function SymptomAnalyzer() {
                     console.log("📍 Location captured for precise hospital matching:", position.coords.latitude, position.coords.longitude);
                 },
                 (error) => {
-                    console.warn("Geolocation denied or error:", error.message);
+                    console.warn("Geolocation denied or error, using default location:", error.message);
                 }
             );
         }
@@ -157,9 +159,14 @@ function SymptomAnalyzer() {
         setSkinImagePreview(URL.createObjectURL(file));
         setIsAnalyzingSkin(true);
         setSkinAnalysisResult(null);
+        setSkinRecommendations(null);
 
         const formData = new FormData();
         formData.append('image', file);
+        if (location) {
+            formData.append('lat', location.lat);
+            formData.append('lon', location.lon);
+        }
 
         try {
             const response = await fetch('http://localhost:8000/analyze-skin', {
@@ -170,6 +177,9 @@ function SymptomAnalyzer() {
             const data = await response.json();
             if (data.status === 'success' && data.predictions) {
                 setSkinAnalysisResult(data.predictions);
+                if (data.recommendations) {
+                    setSkinRecommendations(data.recommendations);
+                }
             } else {
                 console.error("Skin Analysis Error:", data.message);
                 alert("Failed to analyze skin image. " + data.message);
@@ -285,6 +295,34 @@ function SymptomAnalyzer() {
                                 </div>
                             ))}
                             <p style={styles.skinWarning}>⚠ AI screening is not a diagnosis. Always consult a dermatologist.</p>
+
+                            {skinRecommendations && (
+                                <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid rgba(155, 89, 182, 0.2)' }}>
+                                    <h4 style={styles.tagHeader}><Pill size={16} /> Suggested Safe Treatments:</h4>
+                                    <div style={styles.tagsContainer}>
+                                        {skinRecommendations.suggestedTablets?.map((tablet, i) => (
+                                            <span key={i} style={styles.medicineTag} className="pulse-on-hover">{tablet}</span>
+                                        ))}
+                                    </div>
+
+                                    <h4 style={{ ...styles.tagHeader, marginTop: '15px' }}><ShieldCheck size={16} /> Safety Precautions:</h4>
+                                    <ul style={styles.list}>
+                                        {skinRecommendations.safetyPrecautions?.map((pre, i) => (
+                                            <li key={i} style={styles.listItem}>{pre}</li>
+                                        ))}
+                                    </ul>
+                                    {skinRecommendations.hospitals && skinRecommendations.hospitals.length > 0 && (
+                                        <button
+                                            onClick={() => setHospitalOverlayData(skinRecommendations)}
+                                            style={styles.specialistBtn}
+                                            className="pulse-on-hover"
+                                        >
+                                            <MapPin size={16} /> View Nearby Specialists
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
                         </div>
                     )}
                 </div>
@@ -404,29 +442,16 @@ function SymptomAnalyzer() {
                                 </ul>
                             </div>
 
-                            {/* HOSPITAL RECOMMENDATIONS */}
+                            {/* HOSPITAL RECOMMENDATIONS BUTTON */}
                             {analysisResult.hospitals && analysisResult.hospitals.length > 0 && (
-                                <div style={styles.tagSection}>
-                                    <h4 style={styles.tagHeader}>
-                                        <MapPin size={16} color="#e74c3c" /> Recommended Nearby Hospitals:
-                                        <span style={{ color: '#3498db', marginLeft: '8px' }}>{analysisResult.recommendedSpecialist}</span>
-                                    </h4>
-                                    <div style={styles.hospitalGrid}>
-                                        {analysisResult.hospitals.map((hospital, i) => (
-                                            <div key={i} style={styles.hospitalCard} className="hospital-zoom">
-                                                <div style={styles.hospitalInfo}>
-                                                    <h5 style={styles.hospitalName}><Building2 size={14} color="#3498db" /> {hospital.name}</h5>
-                                                    <p style={styles.hospitalAddress}>{hospital.address}</p>
-                                                    <span style={hospital.isOpen !== false ? styles.openBadge : styles.closedBadge}>
-                                                        {hospital.isOpen !== false ? 'Currently Open' : 'May be Closed'}
-                                                    </span>
-                                                </div>
-                                                <a href={hospital.googleMapsUrl} target="_blank" rel="noopener noreferrer" style={styles.navigateBtn} className="pulse-on-hover">
-                                                    <ExternalLink size={16} /> Navigate
-                                                </a>
-                                            </div>
-                                        ))}
-                                    </div>
+                                <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', textAlign: 'center' }}>
+                                    <button
+                                        onClick={() => setHospitalOverlayData(analysisResult)}
+                                        style={styles.specialistBtn}
+                                        className="pulse-on-hover"
+                                    >
+                                        <MapPin size={16} /> View Nearby Specialists
+                                    </button>
                                 </div>
                             )}
 
@@ -442,6 +467,37 @@ function SymptomAnalyzer() {
                     )}
                 </div>
             </div>
+
+            {/* HOSPITAL OVERLAY MODAL */}
+            {hospitalOverlayData && (
+                <div style={styles.overlayBackdrop} onClick={() => setHospitalOverlayData(null)} className="fade-in">
+                    <div style={styles.overlayModal} onClick={(e) => e.stopPropagation()} className="fade-in-up">
+                        <button style={styles.closeModalBtn} onClick={() => setHospitalOverlayData(null)}>✖</button>
+
+                        <div style={styles.modalHeader}>
+                            <h3 style={styles.modalTitle}><MapPin size={24} color="#e74c3c" /> Neaby Facilities Found</h3>
+                            <p style={styles.modalSubtitle}>Matched Specialist: <strong>{hospitalOverlayData.recommendedSpecialist}</strong></p>
+                        </div>
+
+                        <div style={styles.overlayGrid}>
+                            {hospitalOverlayData.hospitals.map((hospital, i) => (
+                                <div key={i} style={styles.hospitalCard} className="hospital-zoom">
+                                    <div style={styles.hospitalInfo}>
+                                        <h5 style={styles.hospitalName}><Building2 size={16} color="#3498db" /> {hospital.name}</h5>
+                                        <p style={styles.hospitalAddress}>{hospital.address}</p>
+                                        <span style={hospital.isOpen !== false ? styles.openBadge : styles.closedBadge}>
+                                            {hospital.isOpen !== false ? 'Currently Open' : 'May be Closed'}
+                                        </span>
+                                    </div>
+                                    <a href={hospital.googleMapsUrl} target="_blank" rel="noopener noreferrer" style={{ ...styles.navigateBtn, width: '100%', justifyContent: 'center', marginTop: '15px' }} className="pulse-on-hover">
+                                        <ExternalLink size={16} /> Get Directions
+                                    </a>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <style jsx>{`
         .glass-card {
@@ -954,6 +1010,81 @@ const styles = {
         marginTop: '20px',
         fontStyle: 'italic',
         textAlign: 'center'
+    },
+    specialistBtn: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '8px',
+        background: 'linear-gradient(135deg, #e74c3c, #c0392b)',
+        color: '#fff',
+        padding: '12px 25px',
+        borderRadius: '25px',
+        border: 'none',
+        fontSize: '15px',
+        fontWeight: '600',
+        cursor: 'pointer',
+        boxShadow: '0 4px 15px rgba(231, 76, 60, 0.4)',
+        marginTop: '15px'
+    },
+    overlayBackdrop: {
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        backdropFilter: 'blur(10px)',
+        zIndex: 9999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+    },
+    overlayModal: {
+        background: 'rgba(20, 25, 40, 0.95)',
+        border: '1px solid rgba(255, 255, 255, 0.1)',
+        borderRadius: '20px',
+        padding: '30px',
+        maxWidth: '800px',
+        width: '100%',
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        position: 'relative',
+        boxShadow: '0 20px 50px rgba(0,0,0,0.5)'
+    },
+    closeModalBtn: {
+        position: 'absolute',
+        top: '20px',
+        right: '25px',
+        background: 'none',
+        border: 'none',
+        color: 'rgba(255,255,255,0.6)',
+        fontSize: '20px',
+        cursor: 'pointer',
+        transition: 'color 0.2s',
+    },
+    modalHeader: {
+        marginBottom: '25px',
+        paddingBottom: '20px',
+        borderBottom: '1px solid rgba(255,255,255,0.1)'
+    },
+    modalTitle: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        fontSize: '24px',
+        fontWeight: 'bold',
+        margin: '0 0 5px 0'
+    },
+    modalSubtitle: {
+        fontSize: '15px',
+        color: '#3498db',
+        margin: 0
+    },
+    overlayGrid: {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+        gap: '20px',
     }
 };
 
