@@ -29,8 +29,8 @@ function SymptomAnalyzer() {
         const fetchPatientData = async () => {
             try {
                 const [reportsRes, medsRes] = await Promise.all([
-                    axios.get(`http://localhost:5001/api/reports/user/${userId}`),
-                    axios.get(`http://localhost:5001/api/reminders/user/${userId}`)
+                    axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/user/${userId}`),
+                    axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reminders/user/${userId}`)
                 ]);
 
                 const reports = reportsRes.data;
@@ -74,7 +74,8 @@ function SymptomAnalyzer() {
                 },
                 (error) => {
                     console.warn("Geolocation denied or error, using default location:", error.message);
-                }
+                },
+                { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
             );
         }
 
@@ -128,7 +129,7 @@ function SymptomAnalyzer() {
         }
 
         try {
-            const response = await fetch('http://localhost:8000/analyze-symptoms-audio', {
+            const response = await fetch(`${import.meta.env.VITE_BACKEND_AI_URL}/analyze-symptoms-audio`, {
                 method: 'POST',
                 body: formData,
             });
@@ -169,7 +170,7 @@ function SymptomAnalyzer() {
         }
 
         try {
-            const response = await fetch('http://localhost:8000/analyze-skin', {
+            const response = await fetch(`${import.meta.env.VITE_BACKEND_AI_URL}/analyze-skin`, {
                 method: 'POST',
                 body: formData,
             });
@@ -199,7 +200,7 @@ function SymptomAnalyzer() {
         setAudioUrl(null);
 
         try {
-            const response = await fetch('http://localhost:8000/analyze-symptoms-text', {
+            const response = await fetch(`${import.meta.env.VITE_BACKEND_AI_URL}/analyze-symptoms-text`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -499,7 +500,7 @@ function SymptomAnalyzer() {
                 </div>
             )}
 
-            <style jsx>{`
+            <style jsx="true">{`
         .glass-card {
           background: rgba(20, 25, 40, 0.6);
           backdrop-filter: blur(16px);

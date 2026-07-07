@@ -16,7 +16,7 @@ function Lifestyle() {
   const generatePlan = async () => {
     try {
       // 1. Fetch all the user's past reports
-      const reportsResponse = await axios.get(`http://localhost:5001/api/reports/user/${userId}`);
+      const reportsResponse = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/user/${userId}`);
       const reports = reportsResponse.data;
 
       if (reports.length === 0) {
@@ -29,7 +29,7 @@ function Lifestyle() {
       const historyString = reports.map(r => `Diagnosis: ${r.diseaseName}, Medicines: ${r.medicines?.map(m => m.name).join(', ')}`).join(' | ');
 
       // 3. Send it to the Python AI Nutritionist
-      const aiResponse = await axios.post("http://localhost:8000/generate-lifestyle", {
+      const aiResponse = await axios.post(`${import.meta.env.VITE_BACKEND_AI_URL}/generate-lifestyle`, {
         medical_history: historyString
       });
 
@@ -64,7 +64,7 @@ function Lifestyle() {
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '1000px', margin: '0 auto', padding: '30px', fontFamily: 'sans-serif', color: 'white' }}>
-      
+
       {/* Header */}
       <div style={{ background: 'linear-gradient(135deg, #27ae60, #2ecc71)', padding: '40px', borderRadius: '20px', marginBottom: '30px', display: 'flex', alignItems: 'center', gap: '20px', boxShadow: '0 10px 30px rgba(46, 204, 113, 0.2)' }}>
         <div style={{ backgroundColor: 'rgba(255,255,255,0.2)', padding: '20px', borderRadius: '50%' }}>
@@ -86,7 +86,7 @@ function Lifestyle() {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '30px', marginBottom: '40px' }}>
-        
+
         {/* Do's and Don'ts */}
         <div style={{ backgroundColor: 'rgba(255,255,255,0.02)', padding: '25px', borderRadius: '15px', border: '1px solid rgba(255,255,255,0.05)' }}>
           <h3 style={{ margin: '0 0 20px 0', color: '#e74c3c', display: 'flex', alignItems: 'center', gap: '8px' }}>

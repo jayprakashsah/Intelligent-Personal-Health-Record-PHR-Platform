@@ -46,7 +46,7 @@ function Emergency() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const response = await axios.get(`http://localhost:5001/api/auth/profile/${userId}`);
+        const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/auth/profile/${userId}`);
         setProfileData(response.data);
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -154,7 +154,7 @@ function Emergency() {
           setGpsAccuracy(position.coords.accuracy.toFixed(1));
         },
         (error) => console.log("GPS fetch issue during countdown", error),
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
       );
     }
   };
@@ -183,7 +183,7 @@ function Emergency() {
         formData.append('video', videoBlob, 'sos_capture.webm');
       }
 
-      const response = await axios.post('http://localhost:5001/api/sos/dispatch', formData, {
+      const response = await axios.post(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/sos/dispatch`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data'
         }
@@ -638,7 +638,7 @@ function Emergency() {
       )}
 
       {/* Add keyframe animations */}
-      <style jsx>{`
+      <style jsx="true">{`
         @keyframes sweep {
           0% { transform: translateX(-100%); }
           50% { transform: translateX(100%); }

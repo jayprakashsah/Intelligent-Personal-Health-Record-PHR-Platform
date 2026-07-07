@@ -14,7 +14,7 @@ function Reminders() {
 
   const fetchReminders = async () => {
     try {
-      const response = await axios.get(`http://localhost:5001/api/reminders/user/${userId}`);
+      const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reminders/user/${userId}`);
       setReminders(response.data);
     } catch (error) {
       console.error("Error fetching reminders:", error);
@@ -25,7 +25,7 @@ function Reminders() {
 
   const handleDelete = async (id) => {
     try {
-      await axios.delete(`http://localhost:5001/api/reminders/${id}`);
+      await axios.delete(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reminders/${id}`);
       // Remove it from the screen immediately
       setReminders(reminders.filter(rem => rem._id !== id));
     } catch (error) {
@@ -36,7 +36,7 @@ function Reminders() {
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '900px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      
+
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '30px', backgroundColor: 'white', padding: '25px', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
         <div style={{ backgroundColor: '#fdf2e9', padding: '15px', borderRadius: '50%' }}>
@@ -74,7 +74,7 @@ function Reminders() {
 
             return (
               <div key={reminder._id} style={{ backgroundColor: 'white', padding: '25px', borderRadius: '12px', boxShadow: '0 4px 10px rgba(0,0,0,0.04)', borderTop: isCompleted ? '4px solid #95a5a6' : '4px solid #e67e22', display: 'flex', flexDirection: 'column', transition: 'all 0.2s ease', opacity: isCompleted ? 0.7 : 1 }}>
-                
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px' }}>
                   <h3 style={{ margin: 0, color: isCompleted ? '#7f8c8d' : '#d35400', fontSize: '20px', fontWeight: '800' }}>
                     {reminder.medicineName}

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { Save, ArrowLeft, Edit3, Activity } from 'lucide-react';
-import '../App.css'; 
+import '../App.css';
 
 function EditReport() {
   const { id } = useParams(); // Grabs the report ID from the URL!
@@ -15,7 +15,7 @@ function EditReport() {
   useEffect(() => {
     const fetchReport = async () => {
       try {
-        const response = await axios.get(`http://localhost:5001/api/reports/${id}`);
+        const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/${id}`);
         setReportData(response.data);
       } catch (error) {
         console.error("Error fetching report:", error);
@@ -36,7 +36,7 @@ function EditReport() {
   const handleUpdate = async () => {
     setIsSaving(true);
     try {
-      await axios.put(`http://localhost:5001/api/reports/${id}`, reportData);
+      await axios.put(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/${id}`, reportData);
       alert("Report successfully updated!");
       navigate('/dashboard');
     } catch (error) {
@@ -57,7 +57,7 @@ function EditReport() {
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '800px', margin: '40px auto', padding: '20px', fontFamily: 'sans-serif' }}>
-      
+
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
         <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#2c3e50', margin: 0 }}>
           <Edit3 color="#f39c12" /> Edit Medical Record
@@ -71,13 +71,13 @@ function EditReport() {
         <p style={{ color: '#7f8c8d', fontSize: '14px', marginBottom: '25px' }}>
           Make changes to your AI-extracted medical record below. These changes will permanently overwrite the current data in your vault.
         </p>
-        
+
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '30px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
             <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#7f8c8d' }}>DIAGNOSIS / DISEASE</label>
             <input type="text" name="diseaseName" value={reportData.diseaseName || ''} onChange={handleInputChange} style={{ padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', outline: 'none' }} />
           </div>
-          
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
             <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#7f8c8d' }}>DATE OF VISIT</label>
             <input type="text" name="visitDate" value={reportData.visitDate || ''} onChange={handleInputChange} style={{ padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', outline: 'none' }} />
@@ -99,7 +99,7 @@ function EditReport() {
           </div>
         </div>
 
-        <button 
+        <button
           onClick={handleUpdate}
           disabled={isSaving}
           style={{ padding: '15px 20px', backgroundColor: isSaving ? '#95a5a6' : '#2ecc71', color: 'white', border: 'none', borderRadius: '8px', cursor: isSaving ? 'default' : 'pointer', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px', width: '100%', justifyContent: 'center', fontWeight: 'bold', transition: '0.2s' }}

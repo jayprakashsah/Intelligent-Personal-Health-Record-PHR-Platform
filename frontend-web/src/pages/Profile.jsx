@@ -59,7 +59,7 @@ function Profile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const response = await axios.get(`http://localhost:5001/api/auth/profile/${userId}`);
+        const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/auth/profile/${userId}`);
         setProfileData(response.data);
 
         // Load avatar if exists
@@ -96,7 +96,7 @@ function Profile() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await axios.put(`http://localhost:5001/api/auth/profile/${userId}`, profileData);
+      await axios.put(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/auth/profile/${userId}`, profileData);
 
       // Show success notification
       alert("✨ Profile updated successfully!");
@@ -118,7 +118,7 @@ function Profile() {
     // Reload original data
     const fetchProfile = async () => {
       try {
-        const response = await axios.get(`http://localhost:5001/api/auth/profile/${userId}`);
+        const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/auth/profile/${userId}`);
         setProfileData(response.data);
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -650,7 +650,7 @@ function Profile() {
       </div>
 
       {/* Add keyframe animations */}
-      <style jsx>{`
+      <style jsx="true">{`
         @keyframes float-particle {
           0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
           10% { opacity: 0.2; }

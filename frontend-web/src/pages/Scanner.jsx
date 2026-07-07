@@ -27,7 +27,7 @@ function Scanner() {
 
     const fetchCurrentMeds = async () => {
       try {
-        const response = await axios.get(`http://localhost:5001/api/reminders/user/${userId}`);
+        const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reminders/user/${userId}`);
         const medNames = response.data.map(rem => rem.medicineName).join(', ');
         setCurrentMeds(medNames || "None");
       } catch (error) {
@@ -104,7 +104,7 @@ function Scanner() {
     formData.append("current_meds", currentMeds);
 
     try {
-      const response = await axios.post("http://localhost:8000/analyze-report", formData);
+      const response = await axios.post(`${import.meta.env.VITE_BACKEND_AI_URL}/analyze-report`, formData);
       setReportData(response.data.data);
     } catch (error) {
       console.error("Error analyzing report:", error);
@@ -131,7 +131,7 @@ function Scanner() {
         formDataToSave.append("files", file);
       });
 
-      await axios.post("http://localhost:5001/api/reports/add", formDataToSave, {
+      await axios.post(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/add`, formDataToSave, {
         headers: { "Content-Type": "multipart/form-data" }
       });
 

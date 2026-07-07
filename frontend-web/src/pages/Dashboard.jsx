@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { 
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer 
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer
 } from 'recharts';
-import { 
-  PlusCircle, Calendar, Building, ChevronDown, ChevronUp, 
-  Pill, Volume2, LogOut, ShieldCheck, CheckCircle, HelpCircle, 
+import {
+  PlusCircle, Calendar, Building, ChevronDown, ChevronUp,
+  Pill, Volume2, LogOut, ShieldCheck, CheckCircle, HelpCircle,
   Activity, FileText, Heart, Clock, Award, Zap, Cpu,
   Sparkles, BadgeCheck, User, Bell, Settings, Search,
   Download, Share2, Printer, BookOpen, Brain,
@@ -23,9 +23,9 @@ function Dashboard() {
   const [stats, setStats] = useState({
     totalReports: 0, uniqueDoctors: 0, medications: 0, lastVisit: null
   });
-  
+
   const [translations, setTranslations] = useState({});
-  const [isTranslating, setIsTranslating] = useState(null); 
+  const [isTranslating, setIsTranslating] = useState(null);
 
   const navigate = useNavigate();
   const userId = localStorage.getItem('userId');
@@ -43,13 +43,13 @@ function Dashboard() {
 
   const fetchReports = async () => {
     try {
-      const response = await axios.get(`http://localhost:5001/api/reports/user/${userId}`);
+      const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/user/${userId}`);
       setReports(response.data);
-      
+
       const uniqueDocs = [...new Set(response.data.map(r => r.doctorName))].length;
       const meds = response.data.reduce((acc, r) => acc + (r.medicines?.length || 0), 0);
       const lastVisit = response.data.length > 0 ? new Date(Math.max(...response.data.map(r => new Date(r.visitDate)))) : null;
-      
+
       setStats({ totalReports: response.data.length, uniqueDoctors: uniqueDocs, medications: meds, lastVisit });
     } catch (err) {
       console.error("Error fetching reports:", err);
@@ -74,7 +74,7 @@ function Dashboard() {
 
     setIsTranslating(reportId);
     try {
-      const response = await axios.post("http://localhost:8000/translate", {
+      const response = await axios.post(`${import.meta.env.VITE_BACKEND_AI_URL}/translate`, {
         text: text,
         target_language: targetLang
       });
@@ -106,7 +106,7 @@ function Dashboard() {
 
   const handleShare = async (report) => {
     if (navigator.share) {
-      try { await navigator.share({ title: `Medical Report: ${report.diseaseName}`, text: `Diagnosis: ${report.diseaseName}\nDoctor: Dr. ${report.doctorName}\nSummary: ${translations[report._id] || report.extractedText}` }); } 
+      try { await navigator.share({ title: `Medical Report: ${report.diseaseName}`, text: `Diagnosis: ${report.diseaseName}\nDoctor: Dr. ${report.doctorName}\nSummary: ${translations[report._id] || report.extractedText}` }); }
       catch (err) { console.log('User cancelled share', err); }
     } else { alert("Sharing not supported on this browser."); }
   };
@@ -121,7 +121,7 @@ function Dashboard() {
   const handleDelete = async (reportId) => {
     if (window.confirm("Delete this report permanently?")) {
       try {
-        await axios.delete(`http://localhost:5001/api/reports/${reportId}`);
+        await axios.delete(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/${reportId}`);
         setReports(reports.filter(r => r._id !== reportId));
         setStats(prev => ({ ...prev, totalReports: prev.totalReports - 1 }));
       } catch (error) { alert("Failed to delete report."); }
@@ -180,12 +180,12 @@ function Dashboard() {
         </div>
         <div style={styles.statCard} className="stat-card">
           <div style={styles.statIconContainer}><Calendar size={24} color="#9b59b6" /></div>
-          <div style={styles.statInfo}><span style={{...styles.statValue, fontSize: '20px'}}>{stats.lastVisit ? new Date(stats.lastVisit).toLocaleDateString() : 'N/A'}</span><span style={styles.statLabel}>Last Visit</span></div>
+          <div style={styles.statInfo}><span style={{ ...styles.statValue, fontSize: '20px' }}>{stats.lastVisit ? new Date(stats.lastVisit).toLocaleDateString() : 'N/A'}</span><span style={styles.statLabel}>Last Visit</span></div>
         </div>
       </div>
 
       <div style={{ ...styles.mainContent, padding: '0 30px' }}>
-        
+
         {chartData.length > 0 && (
           <div className="animate-fade-in" style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '20px', padding: '25px', marginBottom: '40px', backdropFilter: 'blur(10px)' }}>
             <h3 style={{ margin: '0 0 20px 0', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -218,7 +218,7 @@ function Dashboard() {
         </div>
 
         {loading ? (
-          <div style={styles.loadingContainer}><Activity size={48} color="#3498db" style={{animation: 'spin 2s linear infinite'}} /></div>
+          <div style={styles.loadingContainer}><Activity size={48} color="#3498db" style={{ animation: 'spin 2s linear infinite' }} /></div>
         ) : filteredReports.length === 0 ? (
           <div style={styles.emptyState}><h3>No Reports Found</h3></div>
         ) : (
@@ -226,7 +226,7 @@ function Dashboard() {
             {Object.entries(groupedReports).map(([monthYear, monthReports]) => (
               <div key={monthYear} style={styles.timelineSection}>
                 <div style={styles.timelineHeader}><div style={styles.timelineDot}></div><h3 style={styles.timelineMonth}>{monthYear}</h3><div style={styles.timelineLine}></div></div>
-                
+
                 <div style={{ ...styles.reportsGrid, gridTemplateColumns: windowWidth <= 768 ? '1fr' : 'repeat(auto-fill, minmax(500px, 1fr))' }}>
                   {monthReports.map((report) => {
                     const isExpanded = expandedId === report._id;
@@ -244,45 +244,45 @@ function Dashboard() {
                               </div>
                             </div>
                           </div>
-                          
+
                           {/* BADGES RE-ADDED HERE */}
                           <div style={styles.reportHeaderRight}>
-                            {report.voiceReportUrl && <div style={{width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(230, 126, 34, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Volume2 size={16} color="#e67e22" /></div>}
-                            {report.croppedScanUrl && <div style={{width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(52, 152, 219, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><FileImage size={16} color="#3498db" /></div>}
+                            {report.voiceReportUrl && <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(230, 126, 34, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Volume2 size={16} color="#e67e22" /></div>}
+                            {report.croppedScanUrl && <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(52, 152, 219, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileImage size={16} color="#3498db" /></div>}
                             <div style={styles.expandIcon}>{isExpanded ? <ChevronUp size={20} color="#3498db" /> : <ChevronDown size={20} color="#7f8c8d" />}</div>
                           </div>
                         </div>
 
                         {isExpanded && (
                           <div style={styles.reportDetails}>
-                            
+
                             {report.vitals && (report.vitals.bloodPressure || report.vitals.heartRate || report.vitals.bloodSugar || report.vitals.temperature) && (
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px', padding: '15px', backgroundColor: 'rgba(52, 152, 219, 0.05)', borderRadius: '12px', border: '1px solid rgba(52, 152, 219, 0.1)' }}>
                                 {report.vitals.bloodPressure && (
-                                  <div><span style={{fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold'}}>BLOOD PRESSURE</span><br/><span style={{fontSize: '16px', color: '#3498db', fontWeight: 'bold'}}>{report.vitals.bloodPressure}</span></div>
+                                  <div><span style={{ fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold' }}>BLOOD PRESSURE</span><br /><span style={{ fontSize: '16px', color: '#3498db', fontWeight: 'bold' }}>{report.vitals.bloodPressure}</span></div>
                                 )}
                                 {report.vitals.heartRate && (
-                                  <div><span style={{fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold'}}>HEART RATE</span><br/><span style={{fontSize: '16px', color: '#e74c3c', fontWeight: 'bold'}}>{report.vitals.heartRate} bpm</span></div>
+                                  <div><span style={{ fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold' }}>HEART RATE</span><br /><span style={{ fontSize: '16px', color: '#e74c3c', fontWeight: 'bold' }}>{report.vitals.heartRate} bpm</span></div>
                                 )}
                                 {report.vitals.bloodSugar && (
-                                  <div><span style={{fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold'}}>BLOOD SUGAR</span><br/><span style={{fontSize: '16px', color: '#9b59b6', fontWeight: 'bold'}}>{report.vitals.bloodSugar} mg/dL</span></div>
+                                  <div><span style={{ fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold' }}>BLOOD SUGAR</span><br /><span style={{ fontSize: '16px', color: '#9b59b6', fontWeight: 'bold' }}>{report.vitals.bloodSugar} mg/dL</span></div>
                                 )}
                                 {report.vitals.temperature && (
-                                  <div><span style={{fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold'}}>TEMPERATURE</span><br/><span style={{fontSize: '16px', color: '#f1c40f', fontWeight: 'bold'}}>{report.vitals.temperature}°</span></div>
+                                  <div><span style={{ fontSize: '11px', color: '#7f8c8d', fontWeight: 'bold' }}>TEMPERATURE</span><br /><span style={{ fontSize: '16px', color: '#f1c40f', fontWeight: 'bold' }}>{report.vitals.temperature}°</span></div>
                                 )}
                               </div>
                             )}
 
                             <div style={styles.detailSection}>
                               <div style={styles.doctorBadge}><Stethoscope size={16} color="#3498db" /><span>Dr. {report.doctorName}</span></div>
-                              
+
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '15px', background: 'rgba(155, 89, 182, 0.05)', borderRadius: '12px', border: '1px solid rgba(155, 89, 182, 0.1)' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <Brain size={16} color="#9b59b6" />
                                     <span style={{ color: '#9b59b6', fontWeight: 'bold', fontSize: '14px' }}>AI Patient Summary</span>
                                   </div>
-                                  
+
                                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                     <select id={`lang-${report._id}`} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.05)', color: 'white', fontSize: '12px', outline: 'none', cursor: 'pointer' }}>
                                       <option style={{ color: 'black' }} value="English">English</option>
@@ -292,7 +292,7 @@ function Dashboard() {
                                       <option style={{ color: 'black' }} value="Spanish">Spanish</option>
                                       <option style={{ color: 'black' }} value="French">French</option>
                                     </select>
-                                    <button 
+                                    <button
                                       onClick={() => handleTranslate(report._id, report.extractedText)}
                                       disabled={isTranslating === report._id}
                                       style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '6px 12px', backgroundColor: '#9b59b6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: isTranslating === report._id ? 'default' : 'pointer' }}
@@ -326,8 +326,8 @@ function Dashboard() {
                             {/* UTILITIES */}
                             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', paddingTop: '15px', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                               <div style={{ display: 'flex', gap: '10px' }}>
-                                <button onClick={() => handleEdit(report._id)} style={{...styles.actionButton, color: '#f1c40f', borderColor: 'rgba(241, 196, 15, 0.3)'}}><Edit size={16} /> Edit</button>
-                                <button onClick={() => handleDelete(report._id)} style={{...styles.actionButton, color: '#e74c3c', borderColor: 'rgba(231, 76, 60, 0.3)'}}><Trash2 size={16} /> Delete</button>
+                                <button onClick={() => handleEdit(report._id)} style={{ ...styles.actionButton, color: '#f1c40f', borderColor: 'rgba(241, 196, 15, 0.3)' }}><Edit size={16} /> Edit</button>
+                                <button onClick={() => handleDelete(report._id)} style={{ ...styles.actionButton, color: '#e74c3c', borderColor: 'rgba(231, 76, 60, 0.3)' }}><Trash2 size={16} /> Delete</button>
                               </div>
                               <div style={{ display: 'flex', gap: '10px' }}>
                                 <button onClick={() => handleDownload(report)} style={styles.actionButton}><Download size={16} /> Save</button>
@@ -346,7 +346,7 @@ function Dashboard() {
           </div>
         )}
       </div>
-      <style jsx>{`.icon-3d:hover { transform: translateY(-2px); } .actionButton:hover { background: rgba(255,255,255,0.1) !important; } @keyframes spin { 100% { transform: rotate(360deg); } } .spinner { animation: spin 2s linear infinite; }`}</style>
+      <style jsx="true">{`.icon-3d:hover { transform: translateY(-2px); } .actionButton:hover { background: rgba(255,255,255,0.1) !important; } @keyframes spin { 100% { transform: rotate(360deg); } } .spinner { animation: spin 2s linear infinite; }`}</style>
     </div>
   );
 }

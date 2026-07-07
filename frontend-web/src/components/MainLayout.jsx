@@ -196,7 +196,7 @@ function MainLayout() {
                 <Heart size={18} />
                 <span>Plan</span>
               </Link>
-              
+
               <Link to="/device-health" style={getTabStyle('/device-health')} className="nav-link-3d">
                 <Watch size={18} />
                 <span>Devices</span>
@@ -270,7 +270,7 @@ function MainLayout() {
                 <div style={{
                   ...styles.notificationsDropdown,
                   width: windowWidth <= 480 ? '280px' : '300px',
-                  right: windowWidth <= 480 ? '-80px' : 0,
+                  right: windowWidth <= 480 ? '-10px' : 0,
                 }} onClick={(e) => e.stopPropagation()}>
                   <div style={styles.notificationsHeader}>
                     <h3 style={styles.notificationsTitle}>Notifications</h3>
@@ -347,7 +347,7 @@ function MainLayout() {
                 <div style={{
                   ...styles.profileDropdown,
                   width: windowWidth <= 480 ? '260px' : '280px',
-                  right: windowWidth <= 480 ? '-60px' : 0,
+                  right: windowWidth <= 480 ? '-10px' : 0,
                 }} onClick={(e) => e.stopPropagation()}>
                   <div style={styles.profileHeader}>
                     <div style={styles.profileAvatar}>
@@ -450,7 +450,7 @@ function MainLayout() {
             <Link to="/lifestyle" style={getTabStyle('/lifestyle')} onClick={() => setMobileMenuOpen(false)}>
               <Heart size={18} /> Plan
             </Link>
-            
+
             <Link to="/device-health" style={getTabStyle('/device-health')} onClick={() => setMobileMenuOpen(false)}>
               <Watch size={18} /> Devices
             </Link>
@@ -512,7 +512,7 @@ function MainLayout() {
       )}
 
       {/* Add keyframe animations */}
-      <style jsx>{`
+      <style jsx="true">{`
         @keyframes slideDown {
           from {
             opacity: 0;
@@ -678,6 +678,7 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '10px',
+    marginLeft: 'auto',
   },
   systemStatus: {
     display: 'flex',

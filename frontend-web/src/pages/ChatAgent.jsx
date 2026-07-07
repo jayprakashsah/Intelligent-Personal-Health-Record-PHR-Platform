@@ -10,7 +10,7 @@ function ChatAgent() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [patientContext, setPatientContext] = useState("No medical history loaded yet.");
-  
+
   const userId = localStorage.getItem('userId');
   const messagesEndRef = useRef(null);
 
@@ -22,15 +22,15 @@ function ChatAgent() {
     const fetchPatientData = async () => {
       try {
         const [reportsRes, medsRes] = await Promise.all([
-          axios.get(`http://localhost:5001/api/reports/user/${userId}`),
-          axios.get(`http://localhost:5001/api/reminders/user/${userId}`)
+          axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reports/user/${userId}`),
+          axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reminders/user/${userId}`)
         ]);
 
         const reports = reportsRes.data;
         const meds = medsRes.data;
 
         let contextBuilder = `The patient's name is ${localStorage.getItem('userName')}. `;
-        
+
         if (reports.length > 0) {
           const conditions = [...new Set(reports.map(r => r.diseaseName))].filter(Boolean).join(", ");
           contextBuilder += `Past Diagnoses: ${conditions || 'None recorded'}. `;
@@ -67,11 +67,11 @@ function ChatAgent() {
 
     try {
       console.log("🚀 Sending to Gemini Python Server:", { message: userMessage.text, patient_context: patientContext });
-      
+
       // THIS is where it talks to your Python server and Gemini!
-      const response = await axios.post('http://localhost:8000/chat', {
+      const response = await axios.post(`${import.meta.env.VITE_BACKEND_AI_URL}/chat`, {
         message: userMessage.text,
-        patient_context: patientContext 
+        patient_context: patientContext
       });
 
       setMessages(prev => [...prev, { role: 'ai', text: response.data.reply }]);
@@ -85,7 +85,7 @@ function ChatAgent() {
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '900px', margin: '0 auto', fontFamily: 'sans-serif', height: 'calc(100vh - 120px)', display: 'flex', flexDirection: 'column' }}>
-      
+
       {/* Header */}
       <div style={{ backgroundColor: '#111827', padding: '20px 30px', borderRadius: '12px 12px 0 0', display: 'flex', alignItems: 'center', gap: '15px' }}>
         <div style={{ backgroundColor: '#3498db', padding: '12px', borderRadius: '50%' }}>
@@ -113,7 +113,7 @@ function ChatAgent() {
         ))}
         {isLoading && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '15px' }}>
-             <div style={{ backgroundColor: '#3498db', minWidth: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Bot color="white" size={20} /></div>
+            <div style={{ backgroundColor: '#3498db', minWidth: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Bot color="white" size={20} /></div>
             <div style={{ backgroundColor: 'white', padding: '15px 20px', borderRadius: '20px 20px 20px 0', color: '#9ca3af', fontStyle: 'italic', border: '1px solid #e5e7eb' }}>Analyzing vault...</div>
           </div>
         )}

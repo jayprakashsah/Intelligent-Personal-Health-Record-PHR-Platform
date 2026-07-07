@@ -28,11 +28,11 @@ function DeviceHealth() {
     const fetchData = async () => {
       try {
         // Fetch reminders for the watch
-        const remindersRes = await axios.get(`http://localhost:5001/api/reminders/user/${userId}`);
+        const remindersRes = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reminders/user/${userId}`);
         setActiveReminders(remindersRes.data);
 
         // Fetch the LATEST real vitals synced from Google Fit
-        const vitalsRes = await axios.get(`http://localhost:5001/api/device/user/${userId}`);
+        const vitalsRes = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/device/user/${userId}`);
         if (vitalsRes.data && vitalsRes.data.length > 0) {
           const latest = vitalsRes.data[0]; // Get the most recent sync
           setVitals({
@@ -64,7 +64,7 @@ function DeviceHealth() {
     setIsConnecting(true);
     try {
       // Step A: Get the Google Auth URL from our Node.js backend
-      const response = await axios.get(`http://localhost:5001/api/device/google/auth?userId=${userId}`);
+      const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/device/google/auth?userId=${userId}`);
 
       // Step B: Redirect the entire browser to Google's secure login
       window.location.href = response.data.url;
@@ -282,7 +282,7 @@ function DeviceHealth() {
         </div>
       </div>
 
-      <style jsx>{`
+      <style jsx="true">{`
         @keyframes spin { 100% { transform: rotate(360deg); } }
         .spinner { animation: spin 1s linear infinite; }
       `}</style>

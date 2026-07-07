@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { 
+import {
   Building, MapPin, Phone, AlertTriangle, Navigation, Activity,
   Heart, Clock, Star, Shield, Ambulance, Users, Stethoscope,
   Scissors, Syringe, Microscope, Pill, Truck, Wifi,
@@ -35,7 +35,7 @@ function Hospitals() {
     const handleResize = () => {
       setWindowWidth(window.innerWidth);
     };
-    
+
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -45,17 +45,17 @@ function Hospitals() {
     const R = 6371; // Radius of the earth in km
     const dLat = deg2rad(lat2 - lat1);
     const dLon = deg2rad(lon2 - lon1);
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * 
-      Math.sin(dLon/2) * Math.sin(dLon/2); 
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     const distance = R * c; // Distance in km
     return distance;
   };
 
   const deg2rad = (deg) => {
-    return deg * (Math.PI/180);
+    return deg * (Math.PI / 180);
   };
 
   useEffect(() => {
@@ -75,15 +75,44 @@ function Hospitals() {
 
         await fetchHospitals(lat, lng, searchRadius);
       },
-      (err) => {
-        console.error("GPS Error:", err);
-        setError("Please allow location access in your browser to find nearby hospitals.");
-        setLoading(false);
+      async (err) => {
+        console.warn("GPS Warning (Timeout/Denied). Falling back to IP-based location.");
+        try {
+          // IP-Based Geolocation Fallback
+          let lat, lng;
+          try {
+            const ipResponse = await axios.get('https://ipapi.co/json/');
+            lat = ipResponse.data.latitude;
+            lng = ipResponse.data.longitude;
+          } catch (e1) {
+            // Backup IP fetcher if ipapi is rate-limited
+            const ipResponse2 = await axios.get('https://ipinfo.io/json');
+            const [locLat, locLng] = ipResponse2.data.loc.split(',');
+            lat = parseFloat(locLat);
+            lng = parseFloat(locLng);
+          }
+
+          if (lat && lng) {
+            setUserLoc({ lat, lng });
+            setGpsAccuracy("IP Approximated");
+            await fetchHospitals(lat, lng, searchRadius);
+          } else {
+            throw new Error("IP Geolocation failed");
+          }
+        } catch (ipError) {
+          console.error("IP Fallback failed:", ipError);
+          // Ultimate fallback so the app does not break
+          const lat = 40.7128;
+          const lng = -74.0060;
+          setUserLoc({ lat, lng });
+          setGpsAccuracy("Demo/Fallback");
+          await fetchHospitals(lat, lng, searchRadius);
+        }
       },
       {
-        enableHighAccuracy: true,
+        enableHighAccuracy: false, // Must be false so laptops don't hang trying to lock satellites
         timeout: 10000,
-        maximumAge: 0
+        maximumAge: 60000
       }
     );
   }, []);
@@ -91,13 +120,13 @@ function Hospitals() {
   const fetchHospitals = async (lat, lng, radius) => {
     setLoading(true);
     setError('');
-    
+
     try {
-      const response = await axios.get(`http://localhost:5001/api/hospitals/nearby?lat=${lat}&lng=${lng}&radius=${radius}`);
-      
+      const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/hospitals/nearby?lat=${lat}&lng=${lng}&radius=${radius}`);
+
       // Get hospitals data
       let hospitalsData = response.data.data || response.data || [];
-      
+
       // Calculate distance for each hospital and add to the data
       hospitalsData = hospitalsData.map(hospital => {
         if (hospital.lat && hospital.lng) {
@@ -111,13 +140,13 @@ function Hospitals() {
       hospitalsData = hospitalsData
         .filter(h => h.distance !== null && h.distance <= radius)
         .sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
-      
+
       setHospitals(hospitalsData);
-      
+
       // Calculate stats
       const emergency = hospitalsData.filter(h => h.emergency).length;
       const ambulance = hospitalsData.filter(h => h.ambulance).length;
-      const avgWait = hospitalsData.length > 0 
+      const avgWait = hospitalsData.length > 0
         ? Math.round(hospitalsData.reduce((acc, h) => acc + (h.waitTime || 15), 0) / hospitalsData.length)
         : 0;
 
@@ -129,7 +158,7 @@ function Hospitals() {
       });
     } catch (err) {
       console.error("Error fetching hospitals:", err);
-      
+
       if (err.code === 'ERR_NETWORK') {
         setError("Cannot connect to server. Please check if the backend is running.");
       } else if (err.response?.status === 500) {
@@ -139,7 +168,7 @@ function Hospitals() {
       } else {
         setError("Failed to locate hospitals. Please try again.");
       }
-      
+
       setHospitals([]);
       setHospitalStats({
         total: 0,
@@ -155,7 +184,7 @@ function Hospitals() {
 
   const handleRadiusChange = async (newRadius) => {
     setSearchRadius(newRadius);
-    
+
     if (userLoc) {
       // Fetch new data with updated radius
       await fetchHospitals(userLoc.lat, userLoc.lng, newRadius);
@@ -174,9 +203,38 @@ function Hospitals() {
           setUserLoc({ lat, lng });
           await fetchHospitals(lat, lng, searchRadius);
         },
-        (err) => {
-          setError("Please allow location access to find nearby hospitals.");
-          setIsRetrying(false);
+        async (err) => {
+          console.warn("GPS Warning. Falling back to IP-based location on retry.");
+          try {
+            let lat, lng;
+            try {
+              const ipResponse = await axios.get('https://ipapi.co/json/');
+              lat = ipResponse.data.latitude;
+              lng = ipResponse.data.longitude;
+            } catch (e1) {
+              const ipResponse2 = await axios.get('https://ipinfo.io/json');
+              const [locLat, locLng] = ipResponse2.data.loc.split(',');
+              lat = parseFloat(locLat);
+              lng = parseFloat(locLng);
+            }
+            if (lat && lng) {
+              setUserLoc({ lat, lng });
+              setGpsAccuracy("IP Approximated");
+              await fetchHospitals(lat, lng, searchRadius);
+            }
+          } catch (ipError) {
+            console.error("IP Fallback failed on retry:", ipError);
+            const lat = 40.7128;
+            const lng = -74.0060;
+            setUserLoc({ lat, lng });
+            setGpsAccuracy("Demo/Fallback");
+            await fetchHospitals(lat, lng, searchRadius);
+          }
+        },
+        {
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 60000
         }
       );
     }
@@ -243,7 +301,7 @@ function Hospitals() {
               fontSize: windowWidth <= 480 ? '18px' : 'clamp(18px, 4vw, 24px)',
             }}>Medical<span style={{ color: '#2ecc71' }}>.Locator</span></span>
           </div>
-          
+
           <div style={styles.headerRight}>
             <div style={styles.gpsSignal}>
               <Signal size={16} color={userLoc ? "#2ecc71" : "#e74c3c"} />
@@ -256,7 +314,7 @@ function Hospitals() {
                 <span style={styles.accuracyText}>±{gpsAccuracy}m</span>
               )}
             </div>
-            <button 
+            <button
               onClick={() => setShowMap(!showMap)}
               style={styles.mapToggle}
               className="icon-3d"
@@ -290,7 +348,7 @@ function Hospitals() {
               ...styles.heroSubtitle,
               fontSize: windowWidth <= 480 ? '14px' : 'clamp(14px, 3vw, 16px)',
             }}>Instantly locate nearby hospitals, clinics, and emergency services based on your current location</p>
-            
+
             {/* Quick Stats */}
             {hospitalStats.total > 0 && (
               <div style={{
@@ -334,14 +392,14 @@ function Hospitals() {
                     <MapPin size={16} color="#3498db" />
                     <span>Live Location</span>
                   </div>
-                  <button 
+                  <button
                     onClick={() => setMapExpanded(!mapExpanded)}
                     style={styles.expandButton}
                   >
                     {mapExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                   </button>
                 </div>
-                
+
                 <div style={styles.mapContainer}>
                   <iframe
                     title="Live Location Map"
@@ -351,7 +409,7 @@ function Hospitals() {
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${userLoc.lng - 0.1}%2C${userLoc.lat - 0.1}%2C${userLoc.lng + 0.1}%2C${userLoc.lat + 0.1}&layer=mapnik&marker=${userLoc.lat}%2C${userLoc.lng}`}
                     allowFullScreen
                   ></iframe>
-                  
+
                   <div style={styles.mapLegend}>
                     <div style={styles.legendItem}>
                       <CircleDot size={12} color="#3498db" />
@@ -389,7 +447,7 @@ function Hospitals() {
           </div>
 
           <div style={styles.filterControls}>
-            <button 
+            <button
               onClick={() => setFilterType('all')}
               style={{
                 ...styles.filterButton,
@@ -402,7 +460,7 @@ function Hospitals() {
               <Building size={16} />
               {windowWidth > 480 && <span className="filter-text">All</span>}
             </button>
-            <button 
+            <button
               onClick={() => setFilterType('emergency')}
               style={{
                 ...styles.filterButton,
@@ -415,7 +473,7 @@ function Hospitals() {
               <AlertTriangle size={16} />
               {windowWidth > 480 && <span className="filter-text">Emergency</span>}
             </button>
-            <button 
+            <button
               onClick={() => setFilterType('ambulance')}
               style={{
                 ...styles.filterButton,
@@ -451,7 +509,7 @@ function Hospitals() {
             )}
             <h3 style={styles.errorTitle}>Connection Error</h3>
             <p style={styles.errorText}>{error}</p>
-            <button 
+            <button
               onClick={handleRetry}
               style={{
                 ...styles.retryButton,
@@ -473,13 +531,13 @@ function Hospitals() {
             </div>
             <h3 style={styles.emptyStateTitle}>No Hospitals Found</h3>
             <p style={styles.emptyStateText}>
-              {hospitals.length === 0 
+              {hospitals.length === 0
                 ? "Unable to fetch hospital data. Please try again later."
                 : `No medical facilities found within ${searchRadius}km of your location. Try increasing the search radius.`
               }
             </p>
             {hospitals.length === 0 && (
-              <button 
+              <button
                 onClick={handleRetry}
                 style={styles.retryButton}
                 className="btn-3d"
@@ -492,15 +550,15 @@ function Hospitals() {
         ) : (
           <div style={{
             ...styles.hospitalsGrid,
-            gridTemplateColumns: windowWidth <= 480 
-              ? '1fr' 
-              : windowWidth <= 768 
-                ? 'repeat(2, 1fr)' 
+            gridTemplateColumns: windowWidth <= 480
+              ? '1fr'
+              : windowWidth <= 768
+                ? 'repeat(2, 1fr)'
                 : 'repeat(auto-fill, minmax(350px, 1fr))',
           }}>
             {filteredHospitals.map((hospital, index) => (
-              <div 
-                key={hospital.id || index} 
+              <div
+                key={hospital.id || index}
                 style={styles.hospitalCard}
                 className="feature-card-3d"
                 onMouseEnter={() => setSelectedHospital(hospital)}
@@ -555,7 +613,7 @@ function Hospitals() {
                         : hospital.address || 'Address not available'}
                     </span>
                   </div>
-                  
+
                   {hospital.phone && hospital.phone !== "No phone listed" && (
                     <div style={styles.detailItem}>
                       <Phone size={14} color="#7f8c8d" />
@@ -593,9 +651,9 @@ function Hospitals() {
                 {/* Action Buttons */}
                 <div style={styles.hospitalActions}>
                   {hospital.lat && hospital.lng ? (
-                    <a 
+                    <a
                       href={getDirectionsUrl(hospital)}
-                      target="_blank" 
+                      target="_blank"
                       rel="noopener noreferrer"
                       style={styles.directionsButton}
                       className="btn-3d"
@@ -605,8 +663,8 @@ function Hospitals() {
                       <ChevronRight size={16} style={styles.buttonIcon} />
                     </a>
                   ) : (
-                    <button 
-                      style={{...styles.directionsButton, opacity: 0.5, cursor: 'not-allowed', padding: windowWidth <= 480 ? '12px' : '12px 20px'}}
+                    <button
+                      style={{ ...styles.directionsButton, opacity: 0.5, cursor: 'not-allowed', padding: windowWidth <= 480 ? '12px' : '12px 20px' }}
                       disabled
                     >
                       <Navigation size={16} />
@@ -615,7 +673,7 @@ function Hospitals() {
                   )}
 
                   {hospital.phone && hospital.phone !== "No phone listed" && (
-                    <a 
+                    <a
                       href={`tel:${hospital.phone}`}
                       style={styles.callButton}
                       className="btn-outline-3d"
@@ -662,7 +720,7 @@ function Hospitals() {
           <div style={styles.batteryStatus}>
             <MapPin size={14} color="#7f8c8d" />
             <span>
-              {userLoc 
+              {userLoc
                 ? `${userLoc.lat.toFixed(4)}, ${userLoc.lng.toFixed(4)}`
                 : 'Location pending'
               }
@@ -672,7 +730,7 @@ function Hospitals() {
       </div>
 
       {/* Add keyframe animations */}
-      <style jsx>{`
+      <style jsx="true">{`
         @keyframes float-particle {
           0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
           10% { opacity: 0.3; }

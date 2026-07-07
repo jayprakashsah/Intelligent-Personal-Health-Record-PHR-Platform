@@ -7,10 +7,10 @@ function ConfirmReminders() {
   const location = useLocation();
   const navigate = useNavigate();
   const userId = localStorage.getItem('userId');
-  
+
   // We grab the medicines that Scanner.jsx passed to us through the router!
   const initialMedicines = location.state?.medicines || [];
-  
+
   // Put them in a state so the user can edit them
   const [medicines, setMedicines] = useState(initialMedicines);
   const [isSaving, setIsSaving] = useState(false);
@@ -40,7 +40,7 @@ function ConfirmReminders() {
 
     setIsSaving(true);
     try {
-      await axios.post("http://localhost:5001/api/reminders/add-bulk", {
+      await axios.post(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/reminders/add-bulk`, {
         userId: userId,
         medicines: medicines
       });
@@ -55,7 +55,7 @@ function ConfirmReminders() {
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '800px', margin: '0 auto', padding: '20px', fontFamily: 'sans-serif' }}>
-      
+
       <div style={{ backgroundColor: '#fff', padding: '30px', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)', borderTop: '5px solid #e67e22' }}>
         <div style={{ textAlign: 'center', marginBottom: '30px' }}>
           <div style={{ backgroundColor: '#fdf2e9', width: '64px', height: '64px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 15px' }}>
@@ -70,8 +70,8 @@ function ConfirmReminders() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '30px' }}>
           {medicines.map((med, index) => (
             <div key={index} style={{ backgroundColor: '#f8f9fa', padding: '20px', borderRadius: '10px', border: '1px solid #ecf0f1', position: 'relative' }}>
-              
-              <button 
+
+              <button
                 onClick={() => removeMedicine(index)}
                 style={{ position: 'absolute', top: '15px', right: '15px', background: 'none', border: 'none', color: '#e74c3c', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 'bold' }}
               >
@@ -79,41 +79,41 @@ function ConfirmReminders() {
               </button>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginTop: '15px' }}>
-                
+
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#7f8c8d', display: 'flex', gap: '5px', alignItems: 'center' }}>
-                    <Edit3 size={14}/> MEDICINE NAME
+                    <Edit3 size={14} /> MEDICINE NAME
                   </label>
-                  <input 
-                    type="text" 
-                    value={med.name || ''} 
+                  <input
+                    type="text"
+                    value={med.name || ''}
                     onChange={(e) => handleEdit(index, 'name', e.target.value)}
-                    style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', marginTop: '5px', outline: 'none', fontWeight: 'bold', color: '#2c3e50' }} 
+                    style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', marginTop: '5px', outline: 'none', fontWeight: 'bold', color: '#2c3e50' }}
                   />
                 </div>
 
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#7f8c8d', display: 'flex', gap: '5px', alignItems: 'center' }}>
-                    <Clock size={14}/> FREQUENCY
+                    <Clock size={14} /> FREQUENCY
                   </label>
-                  <input 
-                    type="text" 
-                    value={med.frequency || ''} 
+                  <input
+                    type="text"
+                    value={med.frequency || ''}
                     onChange={(e) => handleEdit(index, 'frequency', e.target.value)}
                     placeholder="e.g. Twice a day"
-                    style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', marginTop: '5px', outline: 'none' }} 
+                    style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', marginTop: '5px', outline: 'none' }}
                   />
                 </div>
 
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#7f8c8d', display: 'flex', gap: '5px', alignItems: 'center' }}>
-                    <Calendar size={14}/> DURATION (DAYS)
+                    <Calendar size={14} /> DURATION (DAYS)
                   </label>
-                  <input 
-                    type="number" 
-                    value={med.durationInDays || 7} 
+                  <input
+                    type="number"
+                    value={med.durationInDays || 7}
                     onChange={(e) => handleEdit(index, 'durationInDays', parseInt(e.target.value))}
-                    style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', marginTop: '5px', outline: 'none' }} 
+                    style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #bdc3c7', marginTop: '5px', outline: 'none' }}
                   />
                 </div>
 
@@ -127,14 +127,14 @@ function ConfirmReminders() {
         </div>
 
         <div style={{ display: 'flex', gap: '15px' }}>
-          <button 
+          <button
             onClick={() => navigate('/dashboard')}
             style={{ flex: 1, padding: '15px', backgroundColor: '#ecf0f1', color: '#7f8c8d', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
           >
             Skip Reminders
           </button>
-          
-          <button 
+
+          <button
             onClick={handleConfirmAndSave}
             disabled={isSaving || medicines.length === 0}
             style={{ flex: 2, padding: '15px', backgroundColor: medicines.length === 0 ? '#bdc3c7' : '#e67e22', color: 'white', border: 'none', borderRadius: '8px', cursor: medicines.length === 0 ? 'default' : 'pointer', fontWeight: 'bold', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}

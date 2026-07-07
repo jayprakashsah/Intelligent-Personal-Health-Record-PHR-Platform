@@ -1,20 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { io } from 'socket.io-client';
-import { 
-  Users, ShieldCheck, Lock, Camera, Phone, 
+import {
+  Users, ShieldCheck, Lock, Camera, Phone,
   MessageSquare, HeartPulse, Activity, AlertCircle, Send, Paperclip
 } from 'lucide-react';
 import '../App.css';
 
 // Connect to the Backend WebSocket Server
-const socket = io('http://localhost:5001');
+const socket = io(import.meta.env.VITE_BACKEND_MAIN_URL);
 
 function Community() {
   const [loading, setLoading] = useState(true);
   const [isVerified, setIsVerified] = useState(false);
   const [userData, setUserData] = useState(null);
-  
+
   // Verification Form State
   const [phoneNumber, setPhoneNumber] = useState('');
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
@@ -33,7 +33,7 @@ function Community() {
   useEffect(() => {
     const checkVerification = async () => {
       try {
-        const response = await axios.get(`http://localhost:5001/api/community/check-verification/${userId}`);
+        const response = await axios.get(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/community/check-verification/${userId}`);
         setIsVerified(response.data.isVerified);
         setUserData(response.data.userData); // We need this for the chat ID card!
         setLoading(false);
@@ -81,7 +81,7 @@ function Community() {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const response = await axios.post('http://localhost:5001/api/community/verify-profile', {
+      const response = await axios.post(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/community/verify-profile`, {
         userId, phoneNumber, profilePhotoUrl
       });
       if (response.data.isVerified) {
@@ -170,7 +170,7 @@ function Community() {
   // ==========================================
   return (
     <div className="animate-fade-in" style={{ display: 'flex', height: '80vh', maxWidth: '1200px', margin: '0 auto', backgroundColor: '#0f172a', borderRadius: '20px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.1)' }}>
-      
+
       {/* LEFT SIDEBAR: Channels */}
       <div style={{ width: '300px', backgroundColor: '#1e293b', padding: '20px', display: 'flex', flexDirection: 'column', borderRight: '1px solid rgba(255,255,255,0.05)' }}>
         <h2 style={{ color: 'white', display: 'flex', alignItems: 'center', gap: '10px', margin: '0 0 30px 0', fontSize: '20px' }}>
@@ -179,7 +179,7 @@ function Community() {
 
         <div style={{ flex: 1 }}>
           <p style={{ color: '#64748b', fontSize: '12px', fontWeight: 'bold', letterSpacing: '1px', marginBottom: '15px' }}>EMERGENCY CHANNELS</p>
-          
+
           <button onClick={() => setActiveChannel('Blood-Donation')} style={{ width: '100%', textAlign: 'left', padding: '12px 15px', borderRadius: '10px', backgroundColor: activeChannel === 'Blood-Donation' ? 'rgba(239, 68, 68, 0.1)' : 'transparent', color: activeChannel === 'Blood-Donation' ? '#ef4444' : '#cbd5e1', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', fontWeight: 'bold' }}>
             <HeartPulse size={18} /> # Blood-Donation
           </button>
@@ -197,14 +197,14 @@ function Community() {
           <img src={userData?.profilePhoto} alt="profile" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
           <div>
             <p style={{ margin: 0, color: 'white', fontSize: '14px', fontWeight: 'bold' }}>{userData?.name}</p>
-            <p style={{ margin: 0, color: '#10b981', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '3px' }}><ShieldCheck size={12}/> Verified</p>
+            <p style={{ margin: 0, color: '#10b981', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '3px' }}><ShieldCheck size={12} /> Verified</p>
           </div>
         </div>
       </div>
 
       {/* RIGHT MAIN AREA: Chat Interface */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#0f172a' }}>
-        
+
         {/* Chat Header */}
         <div style={{ padding: '20px 30px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ margin: 0, color: 'white', fontSize: '24px' }}># {activeChannel}</h2>
@@ -226,7 +226,7 @@ function Community() {
               <div style={{ flexShrink: 0 }}>
                 <img src={msg.profilePhoto} alt="user" style={{ width: '50px', height: '50px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #3b82f6' }} />
               </div>
-              
+
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '5px' }}>
                   <span style={{ color: 'white', fontWeight: 'bold', fontSize: '16px' }}>{msg.name}</span>
@@ -235,9 +235,9 @@ function Community() {
                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
-                
+
                 <p style={{ margin: '0 0 10px 0', color: '#cbd5e1', lineHeight: '1.5' }}>{msg.text}</p>
-                
+
                 {/* Proof Image Display */}
                 {msg.proofImage && (
                   <div style={{ marginTop: '10px' }}>
@@ -255,7 +255,7 @@ function Community() {
 
         {/* --- CHAT INPUT & PROOF UPLOAD --- */}
         <div style={{ padding: '20px 30px', backgroundColor: '#1e293b', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-          
+
           {/* Preview selected image before sending */}
           {proofImage && (
             <div style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -265,22 +265,22 @@ function Community() {
           )}
 
           <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-            
+
             {/* Upload Proof Button */}
             <label style={{ cursor: 'pointer', color: '#94a3b8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: '10px' }}>
               <Paperclip size={24} />
               <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
             </label>
 
-            <input 
-              type="text" 
+            <input
+              type="text"
               value={currentMessage}
               onChange={(e) => setCurrentMessage(e.target.value)}
               onKeyPress={(e) => e.key === 'Enter' ? sendMessage() : null}
               placeholder={`Post in #${activeChannel}...`}
               style={{ flex: 1, padding: '15px 20px', borderRadius: '12px', backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', fontSize: '16px' }}
             />
-            
+
             <button onClick={sendMessage} style={{ backgroundColor: '#3b82f6', color: 'white', border: 'none', padding: '0 25px', height: '50px', borderRadius: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Send size={20} />
             </button>
@@ -288,7 +288,7 @@ function Community() {
         </div>
 
       </div>
-      <style jsx>{`
+      <style jsx="true">{`
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }

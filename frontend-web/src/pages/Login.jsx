@@ -80,11 +80,14 @@ function Login() {
     const payload = isRegistering ? { name, email, password } : { email, password };
 
     try {
-      const response = await axios.post(`http://localhost:5001/api/auth${endpoint}`, payload);
+      const response = await axios.post(`${import.meta.env.VITE_BACKEND_MAIN_URL}/api/auth${endpoint}`, payload);
 
       localStorage.setItem('userId', response.data.userId);
       localStorage.setItem('userName', response.data.name);
       localStorage.setItem('userEmail', email);
+      if (response.data.token) {
+        localStorage.setItem('token', response.data.token);
+      }
 
       if (rememberMe) {
         localStorage.setItem('rememberedEmail', email);
